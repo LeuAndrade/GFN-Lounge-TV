@@ -23,7 +23,9 @@ jobs:
           set -euo pipefail
           mkdir -p release/parts
           for file in NOTES.md parts/part-{00..10}; do
-            gh api "repos/$GH_REPO/contents/release/$file?ref=release%2Fv0.4.0" -H 'Accept: application/vnd.github.raw+json' > "release/$file"
+            echo "Baixando $file"
+            curl --fail --silent --show-error --retry 3 --header "Authorization: Bearer $GH_TOKEN" --header 'Accept: application/vnd.github.raw+json' "$GITHUB_API_URL/repos/$GH_REPO/contents/release/$file?ref=release%2Fv0.4.0" --output "release/$file"
+            wc -c "release/$file"
           done
       - name: Conferir o APK assinado
         shell: bash
