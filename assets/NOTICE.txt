@@ -1,0 +1,26 @@
+GFN Lounge TV 0.4.0 • Cliente independente para Android TV
+GeForce NOW e NVIDIA são marcas dos respectivos titulares.
+
+Integração adaptada de Kumori (miirys, MIT)
+https://github.com/miirys/Kumori
+Componentes de autenticação, consulta, sessões, protocolos, estatísticas,
+decodificação e controles. A interface, integração de TV, telas, seleção
+de saída e player WebRTC local foram desenvolvidos ou modificados para o GFN Lounge TV.
+
+Consulta de vínculos, biblioteca e catálogo público baseada também em
+OpenNOW / Valkyr Play Android (Zortos, MIT)
+https://github.com/isaidj/valkyr-play-android
+
+Referência de interoperabilidade para a abertura da sessão
+https://github.com/OpenCloudGaming/OpenNOW-PS5
+
+Compatibilidade de fila e de vídeo da espera
+OpenNOW (Zortos, MIT) · https://github.com/OpenCloudGaming/OpenNOW
+
+WebRTC Android 144.7559.15 (BSD)
+https://github.com/webrtc-sdk/android
+Inter e Inter Display (SIL Open Font License)
+https://github.com/rsms/inter
+OkHttp 4.12.0 e Okio 3.6.0 (Square), Kotlin 2.1.21 e corrotinas 1.9.0 (JetBrains),
+ZXing Core 3.5.3 (ZXing authors). Apache License 2.0.
+Os arquivos de licença acompanham este aviso.

@@ -1,0 +1,12 @@
+/out/
+/sdk/
+*.apk
+*.idsig
+*.p12
+*.pass
+*.keystore
+*.jks
+.env
+local.properties
+.idea/
+__pycache__/
