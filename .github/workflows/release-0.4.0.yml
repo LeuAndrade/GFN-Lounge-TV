@@ -1,0 +1,32 @@
+name: Publicar GFN Lounge TV 0.4.0
+on:
+  push:
+    branches:
+      - release/v0.4.0
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'LeuAndrade/GFN-Lounge-TV' && github.ref == 'refs/heads/release/v0.4.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Conferir o APK assinado
+        shell: bash
+        run: |
+          bash release/assemble.sh
+      - name: Publicar o APK e verificar o download
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create v0.4.0 GFN_Lounge_TV_0.4.0.apk --target bfafdeded67cdb84c9a5ef51ee9dbe314c662838b357869aab72f06dabb12992 --title "GFN Lounge TV 0.4.0" --notes-file release/NOTES.md
+          gh release download v0.4.0 --pattern GFN_Lounge_TV_0.4.0.apk --dir "$RUNNER_TEMP/verify"
+          cmp GFN_Lounge_TV_0.4.0.apk "$RUNNER_TEMP/verify/GFN_Lounge_TV_0.4.0.apk"
