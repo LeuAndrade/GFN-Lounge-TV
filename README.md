@@ -1,61 +1,105 @@
-<p align="center">
-  <img src="res/drawable/banner.png" width="320" alt="GFN Lounge TV">
-</p>
-
 # GFN Lounge TV
 
-Jogue pelo GeForce NOW na sua Android TV. Explore o catálogo com o controle remoto, escolha a loja e inicie a partida sem abrir um navegador na TV.
+An independent GeForce NOW client for **Android TV**. Browse games with your TV remote, pick the store where you own a title, and start streaming inside the app. Use your gamepad to play, switch to mouse mode for a launcher, or bring up the TV keyboard without leaving the stream.
 
-**[Baixar o APK v0.4.0](https://github.com/LeuAndrade/GFN-Lounge-TV/releases/download/v0.4.0/GFN_Lounge_TV_0.4.0.apk)** · [Todas as versões](https://github.com/LeuAndrade/GFN-Lounge-TV/releases)
+**[Download the Android TV APK · v0.4.0](https://github.com/LeuAndrade/GFN-Lounge-TV/releases/download/v0.4.0/GFN_Lounge_TV_0.4.0.apk)** · [All releases](https://github.com/LeuAndrade/GFN-Lounge-TV/releases) · [Streaming settings](#streaming-settings) · [In-game controls](#in-game-controls)
 
-## Do catálogo à partida
+![Home screen with the Brick By Brick feature, Jump back in, and GFN Thursday](docs/screenshots/home.png)
 
-- **Início** — navegue pelos destaques e pelas fileiras de categorias do serviço. O catálogo se atualiza automaticamente.
-- **Volte a jogar** — encontre até 20 jogos recentes, do último que você jogou em diante. A fileira aparece acima de **Quinta GFN** quando essa categoria está disponível.
-- **Busca e biblioteca** — procure por nome, filtre por gênero e ordene de A a Z ou de Z a A. Abra um jogo para ler a descrição, escolher a loja e adicioná-lo à biblioteca.
-- **Fila ao vivo** — acompanhe sua posição, o tempo de espera e a previsão de entrada quando houver dados suficientes.
-- **Retomar sessão** — se o provedor encontrar uma partida aberta para o jogo e a loja selecionados, o botão **Jogar agora** muda para **Retomar sessão**.
+## Get started
 
-## Como começar
+You’ll need an Android TV or TV box running **Android 8.0 or later**, an up-to-date Android System WebView, and a controller compatible with your game. The interface supports **English** and **Brazilian Portuguese**.
 
-Você precisa de uma TV ou TV Box com **Android 8.0 ou superior**, Android System WebView atualizado e um controle compatível com o jogo.
+1. Install the APK on your TV and open **GFN Lounge TV** from the launcher.
+2. Select your GeForce NOW provider. Scan the QR code with your phone and confirm the device. If you want to look around first, choose **Explore as a guest**.
+3. Open **Stores** to link your accounts. Then choose a game, select the store you use for that game, and press **Play now**.
 
-1. Baixe o APK acima, instale-o na TV e abra o **GFN Lounge TV**.
-2. Selecione o provedor da sua assinatura e escaneie o QR Code com o celular para entrar. Para conhecer o catálogo primeiro, escolha **Explorar sem entrar**.
-3. Em **Lojas**, vincule as contas compatíveis. Alguns jogos também pedem login durante a partida.
-4. Escolha um jogo, selecione a loja em que você tem acesso a ele e pressione **Jogar agora**.
+On a shared TV, open your profile and choose **Sign out → Sign out on TV** to clear the saved login and local play history.
 
-## Durante a partida
+## Find your next game
 
-Pressione **Voltar** no controle para abrir o menu no canto superior esquerdo.
+**Home** rotates through featured titles. Use the arrows to browse at your own pace, or choose **See all** on a row to open the full collection. The catalog refreshes automatically. Featured games and categories vary by account, region, and provider.
 
-| Opção | Como usar |
+**Jump back in** shows up to 20 recently played games, newest first. It combines play history from your account with games streamed on this TV. When **GFN Thursday** is available, your recent games appear directly above it.
+
+| Catalog | My library |
 | --- | --- |
-| **Teclado** | Digite na partida com o teclado da TV. |
-| **Mouse** | Mova o cursor com o direcional ou analógico esquerdo. Use **OK** ou **A** para clicar e **Voltar** para sair do modo mouse. |
-| **••• → Estatísticas** | Veja FPS, ping, bitrate, tempo médio de decodificação em ms por quadro, jitter, perdas de pacotes e quadros descartados. |
-| **••• → Sair da partida** | Escolha **Voltar**, **Desconectar e manter sessão** ou **Fechar sessão**. |
+| [![Catalog with title search, genre filter, and alphabetical sorting](docs/screenshots/catalog.png)](docs/screenshots/catalog.png) | [![My library with Resident Evil 4 selected using the controller](docs/screenshots/library.png)](docs/screenshots/library.png) |
+| Search by title, filter by genre, and switch between **A–Z** and **Z–A**. Browse up to 20 games per page or select **Reset** to clear filters. | Open a saved game directly from **Library**. Use **Refresh** to check for changes after updating your collection. |
 
-**Quer continuar depois?** Salve o progresso e escolha **Desconectar e manter sessão**. Você poderá retomar enquanto o provedor mantiver a partida aberta. **Fechar sessão** solicita o encerramento do jogo.
+## Connect stores and choose a game
 
-## Ajustes de streaming
-
-Use **Teste de rede** para medir a velocidade de download, a latência e sua variação. Em **Configurações → Servidor**, deixe a escolha no automático ou selecione uma região do seu provedor.
-
-| Configuração | Opções |
+| Connected stores | Game details |
 | --- | --- |
-| Resolução | 720p, 1080p, 1440p ou 4K |
-| Taxa de quadros | 30, 60 ou 120 FPS |
-| Bitrate | Limites de 5 a 100 Mbps |
-| Codec | Automático, H.264, HEVC (H.265) ou AV1 |
-| Motor de reprodução | Native / Hardware ou WebView |
-| Decodificador do motor Native | Compatível, Baixa latência própria ou Saída direta MediaCodec |
-| Idioma | Português do Brasil ou inglês |
+| [![Connected stores showing linked accounts and stores available to connect](docs/screenshots/connected-stores.png)](docs/screenshots/connected-stores.png) | [![Resident Evil 4 details with Steam selected, automatic server selection, and Play now](docs/screenshots/game-details.png)](docs/screenshots/game-details.png) |
 
-Para começar, use **Native / Hardware** com o decodificador **Compatível**. Se houver problemas de vídeo, experimente o **WebView**. A qualidade disponível depende da TV, da conexão, do plano e do provedor.
+In **Stores**, choose **Connect** and scan the QR code on your phone. Once the service confirms the connection, the store shows **Linked**. Depending on your provider, you may see Steam, Xbox, Epic Games Store, Gaijin.net, GOG, Battle.net, or Ubisoft Connect. Some games still ask you to sign in when they launch.
+
+Open a game to see its publisher, genres, description, and supported stores. If you own the Steam edition, for example, select **Steam** before pressing **Play now**. **Add to library** saves the title to your GeForce NOW collection. You still need access to the game through the selected store.
+
+**Can I resume a game from Jump back in?** The row shows what you played recently. Open the game to check whether the provider still has a session for that game and store. If it does, **Resume session** replaces **Play now** and reconnects you to the existing session.
+
+## Follow the queue
+
+![Resident Evil 4 queue showing position 80, 16 seconds elapsed, and about two minutes remaining](docs/screenshots/queue.png)
+
+The queue screen shows your selected region, resolution, and frame rate alongside three separate readings.
+
+- **Queue position** is the latest position reported by the provider. Check **Updated just now** to see whether the service is still responding, even if the number stays the same.
+- **Time in queue** counts how long you’ve already waited.
+- **Estimated wait** shows how much longer you may have to wait. The app uses the provider’s estimate when available. Otherwise, it estimates the time from recent changes in your position. The estimate can change or disappear if the queue stops moving.
+
+Keep the app open while you wait. If your plan requires an ad, the app tries to play it on the queue screen. **Cancel** asks for confirmation before you give up your place.
+
+## Streaming settings
+
+Start with **Native / Hardware** and the **Compatible** decoder. Open **Network test → Run test** to check TCP latency, jitter, and download speed before choosing a region or bitrate. In-game ping can differ from the preflight test.
+
+| Setting | Available choices |
+| --- | --- |
+| Server | **Automatic** or a region offered by your provider. The app remembers your choice for each provider. |
+| Resolution | 720p, 1080p, 1440p, or 2160p (4K) |
+| Frame rate | 30, 60, or 120 FPS |
+| Bitrate | Selectable limits from 5 to 100 Mbps |
+| Codec | Automatic, H.264, HEVC (H.265), or AV1 |
+
+These settings describe the stream you request. Your TV, display, connection, membership, and provider determine what the session can deliver.
+
+### Playback engines and decoders
+
+**Native / Hardware** uses WebRTC on Android and offers three decoder modes. **WebView** runs a WebRTC player inside the app using the formats supported by Android System WebView. Try it if Native has trouble displaying video on your TV.
+
+| Native decoder | How it handles video |
+| --- | --- |
+| **Compatible** | Uses the standard WebRTC decoder and prefers hardware decoding when available. This is the default. |
+| **Low latency** | Uses FastDecoder to control MediaCodec and send frames to a texture for rendering. Low-latency support varies by device. |
+| **Direct MediaCodec** | Uses SurfaceDecoder to send frames straight to a SurfaceView, skipping the intermediate texture rendering step. |
+
+## In-game controls
+
+Press **Back** during a stream to open the menu in the upper-left corner.
+
+| Menu item | What you can do |
+| --- | --- |
+| **Keyboard** | Use the TV’s on-screen keyboard to enter text in a game or launcher. |
+| **Mouse** | Move the pointer with the D-pad or left stick. Press **OK** or **A** to left-click, **B** to right-click, and **Back** to leave mouse mode. |
+| **••• → Stats** | Toggle live stream statistics without interrupting play. |
+| **••• → End session** | Open the exit menu and choose what happens to the running game. |
+
+### Read the statistics
+
+The overlay updates about once per second while enabled. **Ping** measures the network round trip. **Decode** shows the average time your TV takes to decode one video frame, in milliseconds. At 60 FPS, a new frame arrives roughly every 16.7 ms, which gives you a reference when comparing decoder modes.
+
+The panel also reports received FPS, video bitrate, jitter, buffer delay, audio and video packet loss, dropped frames, and freezes when the playback engine provides them. If the picture stutters, compare **Received FPS** with **Decode** and **Dropped frames** to see whether frames are arriving steadily and how the TV is handling them.
+
+### Leave now or come back later
+
+- **Back** closes the menu and returns to the game.
+- **Disconnect and keep session** disconnects this TV. You can resume while the provider keeps the session available. Save your progress before disconnecting.
+- **End session** asks the provider to close the game.
 
 ---
 
-O GFN Lounge TV é um cliente independente e experimental, sem vínculo oficial com a NVIDIA. O catálogo, as lojas e os servidores variam conforme a conta e a região.
+GFN Lounge TV is an experimental, community-developed client. It is independent of NVIDIA. GeForce NOW and the games shown in the screenshots belong to their respective owners.
 
-[Créditos e licenças](assets/NOTICE.txt) · [Relatar um problema](https://github.com/LeuAndrade/GFN-Lounge-TV/issues/new)
+[Credits and licenses](assets/NOTICE.txt) · [Report an issue](https://github.com/LeuAndrade/GFN-Lounge-TV/issues/new)
