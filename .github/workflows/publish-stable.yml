@@ -1,0 +1,37 @@
+name: Publish GFN Lounge TV 0.5.0
+on:
+  push:
+    branches: [release/v0.5.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_REPO: LeuAndrade/GFN-Lounge-TV
+      GH_TOKEN: ${{ github.token }}
+      SOURCE: 31f05b9efa4a4934d2df0dd968bbd085e9dafe82fced87f682b655febeacbf32
+      TAG: v0.5.0
+      APK: GFN_Lounge_TV_0.5.0.apk
+    steps:
+      - name: Check APK, certificate and package before publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release/parts
+          for file in NOTES.md parts/part-{00..10}; do
+            curl -fsS --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw+json' "$GITHUB_API_URL/repos/$GH_REPO/contents/release/$file?ref=$GITHUB_SHA" -o "release/$file"
+          done
+          cat release/parts/part-?? > "$APK"
+          echo "bf510a0f97d6d9562e0eb4db6abe7a4d9a013185ce95df1035637236b3088afb  $APK" | sha256sum --check
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --print-certs "$APK" | tee certificate.log
+          grep -Fi 'certificate SHA-256 digest: 3e7a1a54db4eb1c82da6728afb11a19a7e26e67d61f43f5e218f4d9629171ae9' certificate.log
+          "$tools/aapt" dump badging "$APK" > package.log
+          grep -F "package: name='br.tv.prisma.cloud.lounge' versionCode='7' versionName='0.5.0'" package.log
+          grep -F 'leanback-launchable-activity:' package.log
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$SOURCE"
+          gh release create "$TAG" --target "$SOURCE" --title "GFN Lounge TV 0.5.0" --notes-file release/NOTES.md --latest "$APK"
+          gh release download "$TAG" --pattern "$APK" --dir "$RUNNER_TEMP/verify"
+          cmp "$APK" "$RUNNER_TEMP/verify/$APK"
