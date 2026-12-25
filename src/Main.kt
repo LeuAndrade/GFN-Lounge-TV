@@ -211,6 +211,7 @@ class Main: Activity(){
     override fun onResume(){super.onResume();player?.queueVideo?.visibility(true);if(enabled && player==null && System.currentTimeMillis()-lastLoad>180000)refresh()}
     override fun onLowMemory(){super.onLowMemory();media.clear()}
     override fun onDestroy(){
+        retryDialog?.dismiss()
         player?.close()
         scope.cancel()
         ui.removeJavascriptInterface("TV")
@@ -295,7 +296,7 @@ class Main: Activity(){
                         signIn()
                     }}
                     "guest"->{login?.cancel();auth=null;startCatalog()}
-                    "logout"->{login?.cancel();stopCatalog();vault.clear();loadRecent(null);pendingGame=null;auth=null;enabled=false;publicGames=emptyList();homeGames=emptyList();vpc="";media.clear();emit("reset");login=job{loadProviders();signIn()}}
+                    "logout"->{retryAge=null;login?.cancel();stopCatalog();vault.clear();loadRecent(null);pendingGame=null;auth=null;enabled=false;publicGames=emptyList();homeGames=emptyList();vpc="";media.clear();emit("reset");login=job{loadProviders();signIn()}}
                     "refresh"->refresh()
                     "list"->list(o)
                     "search"->dialog(false,o.optString("q"))
@@ -319,11 +320,44 @@ class Main: Activity(){
                     "bindings"->bindings.show()
                     "test"->{testJob?.cancel();testJob=job{network()}}
                     "checkGame"->checkGame(o)
+                    "ageRetry"->if(auth!=null)retryWithAge()
                     "play"->if(auth!=null)startGame(o)
                     "exit"->finish()
                 }
             }
         }
+    }
+    private var retryDialog:AlertDialog?=null
+    private var retryAge:Int?=null
+    private fun retryWithAge(){
+        if(retryDialog!=null || isFinishing || isDestroyed)return
+        val input=EditText(this).apply {
+            inputType=android.text.InputType.TYPE_CLASS_NUMBER
+            filters=arrayOf(android.text.InputFilter.LengthFilter(3))
+            isSaveEnabled=false
+            importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO
+            hint=tr("Idade em anos","Age in years")
+        }
+        val box=AlertDialog.Builder(this)
+            .setTitle(tr("Tentar com minha idade","Retry with my age"))
+            .setMessage(tr("Informe sua idade real. Se a conta não fornecer esse dado, ele será enviado ao provedor para esta tentativa. O app não salva o valor.",
+                "Enter your actual age. If missing from your account, it will be sent to the provider for this launch only. The app does not save it."))
+            .setView(input).setPositiveButton(tr("Tentar novamente","Retry"),null)
+            .setNegativeButton(tr("Cancelar","Cancel"),null)
+            .setOnDismissListener{input.text.clear();retryDialog=null}.create()
+        retryDialog=box
+        box.show()
+        box.getButton(-1).setOnClickListener{
+            val years=input.text.toString().toIntOrNull()
+            if(years==null || years !in 1..125)input.error=tr("Confira sua idade.","Check your age.")
+            else {
+                box.dismiss()
+                retryAge=years
+                emit("ageReady")
+                ui.postDelayed({retryAge=null},5000)
+            }
+        }
+        input.requestFocus()
     }
     private fun startGame(o:JSONObject) {
         if(isFinishing || isDestroyed || player!=null || auth==null)return
@@ -333,7 +367,9 @@ class Main: Activity(){
         pendingGame=o.optJSONObject("game")
         val p=Player(this)
         player=p
-        p.begin(o.getString("id"),o.getString("title"),o.optBoolean("owned"),o.optBoolean("resume"))
+        val age=retryAge.takeIf{o.optBoolean("ageRetry")}
+        retryAge=null
+        p.begin(o.getString("id"),o.getString("title"),o.optBoolean("owned"),o.optBoolean("resume"),age)
     }
     private suspend fun loadProviders(){
         providers=Nvidia.providers()

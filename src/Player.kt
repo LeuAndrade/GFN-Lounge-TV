@@ -65,7 +65,7 @@ class Player(val a:Main):StreamEngine.Listener{
     var allocatedMode=""
     var failure:JSONObject?=null
     fun ui(block:()->Unit){a.runOnUiThread{if(!closed && a.player===this)block()}}
-    fun begin(id:String,title:String,owned:Boolean,resume:Boolean){
+    fun begin(id:String,title:String,owned:Boolean,resume:Boolean,retryAge:Int?){
         resuming=resume
         gameId=id
         a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -105,7 +105,7 @@ class Player(val a:Main):StreamEngine.Listener{
                     }
                     // Resolve after renewal and use the same account data for every fallback.
                     a.token()
-                    val age=a.auth?.let{Nvidia.ageForLaunch(it)}
+                    val age=a.auth?.let{Nvidia.ageForLaunch(it)}?:retryAge
                     missingAge=age==null
                     val plan=SessionStart.attempts(directory,a.selection,r.copy(userAge=age))
                     SessionStart.allocate(plan,progress={i,attempt->

@@ -39,16 +39,19 @@ function newRegions(d){
  if(!modal&&['detail','network','settings'].includes(page)&&changed)render(document.activeElement.dataset.act,el('scroll')?.scrollTop||0)
 }
 function launchProblem(d){
+ const offerAge=d.status===4 && d.check==="absent" && d.missingAge && !d.issued && !d.inQueue && d.http===500 && d.ref==="8A8C0000"
  const title=d.expired?t('A fila foi encerrada','Queue ended'):d.missing?t('Servidor indisponível','Server unavailable'):t('Não foi possível iniciar','Could not start the game')
  const note=d.expired?t('O GeForce NOW encerrou a espera. Voltar à fila faz um novo pedido e pode mudar sua posição.','GeForce NOW ended this wait. Rejoining creates a new request and your place may change.'):d.missing?t('Escolha outro servidor ou use o modo automático.','Choose another server or use automatic mode.'):
  d.inQueue?t('A fila parou de responder. Tente novamente em alguns minutos.','The queue stopped responding. Try again in a few minutes.'):
  d.check==='busy'||d.check==='mismatch'?t('A conta tem outra sessão. Confira se há uma partida aberta em outro dispositivo.','Your account has another session. Check your other devices for an open game.'):
  d.issued?t('Não foi possível confirmar se a partida entrou na fila. Aguarde alguns instantes para evitar um pedido duplicado.','Could not confirm your place in the queue. Wait a moment to avoid a duplicate request.'):
- d.check==='absent' && d.missingAge && d.http===500 && d.ref==='8A8C0000'?t('O servidor recusou a partida sem informar a causa. A conta não enviou a idade. Saia da conta na TV e entre novamente pelo QR Code. Se o erro continuar, tente outra região.','The server declined the launch without a specific reason. Your account did not supply an age. Sign out on this TV and sign in again by QR code. If the error persists, try another region.'):
+ offerAge?t('O servidor recusou a partida sem indicar a causa. A conta não enviou a idade. Você pode informar sua idade real para tentar novamente.','The server declined this launch without specifying why. Your account did not supply an age. You can retry with your actual age.'):
  d.check==='absent'?t('O servidor recusou a abertura e não há partida ativa. Tente outra região disponível ou aguarde alguns minutos.','The server refused to start the game and no session is active. Try another region or wait a few minutes.'):
  t('O GeForce NOW não conseguiu abrir a sessão. Escolha outra região disponível ou tente novamente mais tarde.','GeForce NOW could not start your session. Choose another available region or try again later.')
  const info=[d.region,d.mode,d.tries>1?d.tries+t(' tentativas',' attempts'):'',d.status?'Status '+d.status:'',d.ref,d.http?'HTTP '+d.http:'',d.sessionError!=null?t('Sessão ','Session ')+d.sessionError:'',d.state!=null?t('Estado ','State ')+d.state:''].filter(Boolean).join('  ·  ')
- choose(title,[t('Escolher servidor','Choose server'),t('Tentar novamente','Retry'),t('Voltar','Back')],-1,i=>{
+ choose(title,[...(offerAge?[t('Tentar com minha idade','Retry with my age')]:[]),t('Escolher servidor','Choose server'),t('Tentar novamente','Retry'),t('Voltar','Back')],-1,i=>{
+    if(offerAge && i===0){post('ageRetry');return}
+    if(offerAge)i--
     if(i===0)serverPicker()
     if(i===1)activate('play')
  },`<p>${esc(note)}</p><p class="diagnosis">${esc(info)}</p>`)
