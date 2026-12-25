@@ -117,6 +117,9 @@ with sync_playwright() as pw:
  for term in ['Status 4','HTTP 500','8A8C0000','Florida (USA)','pedido duplicado','Sessão 1']:
   assert term in ev('overlay.textContent')
  snap('error')
+ keys('Escape')
+ ev('receive("launchFailure",{region:"Florida (USA)",status:4,http:500,ref:"8A8C0000",mode:"720p · 60 FPS",tries:3,check:"absent",missingAge:true,sessionError:1,state:0})')
+ assert 'QR Code' in ev('overlay.textContent')
  keys('Enter')
  assert ev('pickingServer')
  keys('ArrowUp','Enter')
