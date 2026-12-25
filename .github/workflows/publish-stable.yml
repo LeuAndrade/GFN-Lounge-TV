@@ -1,4 +1,4 @@
-name: Publish GFN Lounge TV 0.5.0
+name: Refresh GFN Lounge TV 0.5.0
 on:
   push:
     branches: [release/v0.5.0]
@@ -11,7 +11,7 @@ jobs:
     env:
       GH_REPO: LeuAndrade/GFN-Lounge-TV
       GH_TOKEN: ${{ github.token }}
-      SOURCE: 31f05b9efa4a4934d2df0dd968bbd085e9dafe82fced87f682b655febeacbf32
+      SOURCE: 7ef43b41a80ed46df9e26f77248269f5317fc4dce48984777752c29cf7899791
       TAG: v0.5.0
       APK: GFN_Lounge_TV_0.5.0.apk
     steps:
@@ -24,7 +24,7 @@ jobs:
             curl -fsS --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw+json' "$GITHUB_API_URL/repos/$GH_REPO/contents/release/$file?ref=$GITHUB_SHA" -o "release/$file"
           done
           cat release/parts/part-?? > "$APK"
-          echo "bf510a0f97d6d9562e0eb4db6abe7a4d9a013185ce95df1035637236b3088afb  $APK" | sha256sum --check
+          echo "c16394ac0ed297f8a91127aca60db3d4791667bb2699c163243436425c3f58fb  $APK" | sha256sum --check
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" verify --print-certs "$APK" | tee certificate.log
           grep -Fi 'certificate SHA-256 digest: 3e7a1a54db4eb1c82da6728afb11a19a7e26e67d61f43f5e218f4d9629171ae9' certificate.log
@@ -32,6 +32,34 @@ jobs:
           grep -F "package: name='br.tv.prisma.cloud.lounge' versionCode='7' versionName='0.5.0'" package.log
           grep -F 'leanback-launchable-activity:' package.log
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$SOURCE"
-          gh release create "$TAG" --target "$SOURCE" --title "GFN Lounge TV 0.5.0" --notes-file release/NOTES.md --latest "$APK"
-          gh release download "$TAG" --pattern "$APK" --dir "$RUNNER_TEMP/verify"
-          cmp "$APK" "$RUNNER_TEMP/verify/$APK"
+          api="repos/$GH_REPO/releases"
+          old=942437382
+          rid=497664812
+          test "$(gh api "$api/tags/$TAG" --jq .id)" = "$rid"
+          test "$(gh api "$api/assets/$old" --jq .digest)" = "sha256:bf510a0f97d6d9562e0eb4db6abe7a4d9a013185ce95df1035637236b3088afb"
+          gh api "$api/$rid" > before.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          body = json.loads(Path("before.json").read_text())["body"]
+          expected = body.replace("31f05b9efa4a4934d2df0dd968bbd085e9dafe82fced87f682b655febeacbf32", "7ef43b41a80ed46df9e26f77248269f5317fc4dce48984777752c29cf7899791").replace("bf510a0f97d6d9562e0eb4db6abe7a4d9a013185ce95df1035637236b3088afb", "c16394ac0ed297f8a91127aca60db3d4791667bb2699c163243436425c3f58fb")
+          assert expected.splitlines() == Path("release/NOTES.md").read_text().splitlines()
+          Path("update.json").write_text(json.dumps({"body":expected}))
+          PY
+          staged="verified-$GITHUB_RUN_ID.apk"
+          cp "$APK" "$staged"
+          gh release upload "$TAG" "$staged"
+          new=$(gh api "$api/$rid/assets" --jq ".[] | select(.name==\"$staged\") | .id")
+          test -n "$new"
+          gh release download "$TAG" --pattern "$staged" --dir "$RUNNER_TEMP/verify"
+          cmp "$APK" "$RUNNER_TEMP/verify/$staged"
+          rename_asset() { gh api --method PATCH "$api/assets/$1" -f "name=$2" --silent; }
+          rename_asset "$old" "previous-$GITHUB_RUN_ID.apk"
+          if ! rename_asset "$new" "$APK"; then
+            rename_asset "$old" "$APK"
+            exit 1
+          fi
+          gh api --method PATCH "$api/$rid" --input update.json --silent
+          gh release download "$TAG" --pattern "$APK" --dir "$RUNNER_TEMP/final"
+          cmp "$APK" "$RUNNER_TEMP/final/$APK"
+          gh api --method DELETE "$api/assets/$old" --silent

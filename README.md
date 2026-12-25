@@ -2,7 +2,7 @@
 
 An independent GeForce NOW client for **Android TV**. Browse games with your TV remote, pick the store where you own a title, and start streaming inside the app. Use your gamepad to play, switch to mouse mode for a launcher, or bring up the TV keyboard without leaving the stream.
 
-**[Download the Android TV APK · v0.4.0](https://github.com/LeuAndrade/GFN-Lounge-TV/releases/download/v0.4.0/GFN_Lounge_TV_0.4.0.apk)** · [All releases](https://github.com/LeuAndrade/GFN-Lounge-TV/releases) · [Streaming settings](#streaming-settings) · [In-game controls](#in-game-controls)
+**[Download the Android TV APK · v0.5.0](https://github.com/LeuAndrade/GFN-Lounge-TV/releases/download/v0.5.0/GFN_Lounge_TV_0.5.0.apk)** · [All releases](https://github.com/LeuAndrade/GFN-Lounge-TV/releases) · [Streaming settings](#streaming-settings) · [In-game controls](#in-game-controls)
 
 ![Home screen with the Brick By Brick feature, Jump back in, and GFN Thursday](docs/screenshots/home.png)
 

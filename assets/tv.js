@@ -234,7 +234,9 @@ function drawStats(d){
  const uptime=Math.floor((performance.now()-streamStart)/1000)
  const duration=[Math.floor(uptime/60),uptime%60].map(v=>String(v).padStart(2,'0')).join(':')
  const mode=streamWeb?'WebView':'Native'
- const decoder=d.decoder||(!streamWeb?['WebRTC','FastDecoder','SurfaceDecoder'][cfg.decoder]:'WebRTC')
+ const path=streamWeb?'WebView':['WebRTC','FastDecoder','SurfaceDecoder'][cfg.decoder]
+ const decoder=[path,d.decoder].filter(Boolean).join(' · ')
+ const physical=d.mouseCaptured==null?'':d.mouseCaptured?t('Mouse capturado','Mouse captured'):t('Mouse sem captura','Mouse not captured')
  const heading=[d.w&&d.h?d.w+' × '+d.h:null,d.codec,mode].filter(Boolean).join('  ·  ')
  const output=el('metrics')
  output.innerHTML=`<div class="stathead"><b>${esc(heading)}</b><em>${duration}</em></div>
@@ -250,7 +252,7 @@ function drawStats(d){
  row(t('Quadros descartados','Dropped frames'),text(d.dropped))+
  row(t('Travamentos','Freezes'),text(d.freezes))+
  row('NACK / PLI + FIR',text(d.nacks)+' / '+text(d.pli))+
- `<div class="statfoot">${esc([sessionRegion,d.protocol].filter(Boolean).join(' · '))}<br>${esc(decoder)}</div>`
+ `<div class="statfoot">${esc([sessionRegion,d.protocol,physical].filter(Boolean).join(' · '))}<br>${esc(decoder)}</div>`
 }
 function overlayHtml(){
  if(!menu){overlay.innerHTML='';return}

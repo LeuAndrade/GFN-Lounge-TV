@@ -43,7 +43,7 @@ fun qr(url:String):String {
 // Resolve the icon here so a child cannot replace the in-game cursor with an arrow.
 class StreamRoot(context:android.content.Context):FrameLayout(context) {
     private val invisible by lazy {
-        PointerIcon.create(Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888),0f,0f)
+        PointerIcon.getSystemIcon(context,PointerIcon.TYPE_NULL)
     }
     var gameCursorOnly=false
         set(value){
@@ -58,6 +58,7 @@ class StreamRoot(context:android.content.Context):FrameLayout(context) {
 
 class Main: Activity(){
     val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    lateinit var gameMouse:GameMouse
     lateinit var root:StreamRoot
     val bindings by lazy { InputSettings(this) }
     lateinit var ui:WebView
@@ -247,7 +248,8 @@ class Main: Activity(){
         ui.webViewClient=media
         ui.addJavascriptInterface(Bridge(),"TV")
         root.addView(ui)
-        ui.setOnCapturedPointerListener { _,event -> player?.motion(event)==true }
+        gameMouse=GameMouse(this)
+        root.addView(gameMouse,FrameLayout.LayoutParams(-1,-1))
         ui.requestFocus()
         ui.loadUrl("https://prisma.invalid/index.html")
         scope.launch{while(isActive){delay(60000);if(enabled && player==null && hasWindowFocus() && System.currentTimeMillis()-lastLoad>900000) refresh()}}

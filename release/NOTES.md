@@ -3,7 +3,7 @@
 Download **GFN_Lounge_TV_0.5.0.apk** under **Assets**. Requires Android 8.0 or later.
 
 > [!IMPORTANT]
-> This stable release uses a new package name and signing key. It installs alongside 0.4.0 and the 0.5.0 Preview. Sign in again on first launch. Settings and locally saved data do not transfer.
+> This stable release uses a new package name and signing key. It installs alongside 0.4.0. Sign in again on first launch. Settings and locally saved data do not transfer.
 
 ### Saved age and session controls
 
@@ -13,7 +13,7 @@ The QR sign-in screen no longer shows an 18+ notice.
 - **Settings → My age** — Set, edit or remove the value. After removal, the next new game launch will prompt you again. If your provider does not return a stable account ID, the saved age is cleared on sign-out.
 - **End session** — Open a game with an active session and choose **End session** next to **Resume session**. Check the game and store before confirming. Ending the game can discard unsaved progress. The app checks that the selected session is still the same before closing it.
 
-[Source for this APK](https://github.com/LeuAndrade/GFN-Lounge-TV/tree/31f05b9efa4a4934d2df0dd968bbd085e9dafe82fced87f682b655febeacbf32)
+[Source for this APK](https://github.com/LeuAndrade/GFN-Lounge-TV/tree/7ef43b41a80ed46df9e26f77248269f5317fc4dce48984777752c29cf7899791)
 
 ### What’s new
 
@@ -29,10 +29,10 @@ Thanks to [@jbalucha](https://github.com/jbalucha) for the [MediaTek fix](https:
 
 ### Testing and feedback
 
-Automated tests covered controller slots, session requests, queue updates, and the in-game menu. Live streaming on physical TVs still needs validation. Please [report issues](https://github.com/LeuAndrade/GFN-Lounge-TV/issues/new) with your TV model, Android version, playback engine, and decoder. Leave out account details and sign-in codes.
+ Please [report issues](https://github.com/LeuAndrade/GFN-Lounge-TV/issues/new) with your TV model, Android version, playback engine, and decoder. Leave out account details and sign-in codes.
 
 ### APK SHA-256
 
 ```text
-bf510a0f97d6d9562e0eb4db6abe7a4d9a013185ce95df1035637236b3088afb
+c16394ac0ed297f8a91127aca60db3d4791667bb2699c163243436425c3f58fb
 ```
