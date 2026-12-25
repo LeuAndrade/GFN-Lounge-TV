@@ -1,0 +1,36 @@
+name: Verify 0.5.0 stable
+on:
+  push:
+    branches: [build/stable-0.5.0]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check physical mouse cursor in the TV overlay
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ui"
+          "$RUNNER_TEMP/ui/bin/pip" install --quiet playwright
+          CHROMIUM="$(command -v google-chrome)" "$RUNNER_TEMP/ui/bin/python" tests/cursor.py
+      - name: Build stable APK for offline signing
+        run: |
+          mkdir -p ../sdk
+          ln -s "$ANDROID_HOME/build-tools/35.0.0" ../sdk/android-15
+          ln -s "$ANDROID_HOME/platforms/android-35" ../sdk/android-35
+          UNSIGNED=1 bash build.sh
+          mkdir unsigned
+          cp out/aligned.apk ../sdk/android-15/lib/apksigner.jar unsigned/
+          sha256sum unsigned/*
+      - name: Test session controls
+        run: bash tests/resume.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-unsigned
+          path: unsigned/
+          retention-days: 1
+          compression-level: 0
