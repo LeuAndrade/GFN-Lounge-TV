@@ -1,0 +1,28 @@
+name: Publish GFN Lounge TV 0.5.0 Preview
+on:
+  push:
+    branches: [release/v0.5.0-preview]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_REPO: LeuAndrade/GFN-Lounge-TV
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify and publish the signed preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release/parts
+          for file in NOTES.md parts/part-{00..10}; do
+            curl -fsS --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw+json' "$GITHUB_API_URL/repos/$GH_REPO/contents/release/$file?ref=release%2Fv0.5.0-preview" -o "release/$file"
+          done
+          apk=GFN_Lounge_TV_Preview_0.5.0.apk
+          cat release/parts/part-?? > "$apk"
+          echo "65b9f6ec0baad8eee2a2c1b09ac15899c3ad023a724b8c158174c998912984db  $apk" | sha256sum --check
+          gh release create v0.5.0-preview "$apk" --prerelease --target main --title "GFN Lounge TV 0.5.0 Preview" --notes-file release/NOTES.md
+          gh release download v0.5.0-preview --pattern "$apk" --dir "$RUNNER_TEMP/verify"
+          cmp "$apk" "$RUNNER_TEMP/verify/$apk"
