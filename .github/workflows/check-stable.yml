@@ -9,9 +9,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+      - name: Download the pinned stable source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: 31f05b9efa4a4934d2df0dd968bbd085e9dafe82fced87f682b655febeacbf32
+        run: |
+          set -euo pipefail
+          if gh api "repos/$GITHUB_REPOSITORY/tarball/$SOURCE" > "$RUNNER_TEMP/src.tar.gz"; then
+            tar -xzf "$RUNNER_TEMP/src.tar.gz" --strip-components=1
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/trees/$SOURCE?recursive=1" --jq '.tree[] | select(.type=="blob") | .path' | grep -E '^(assets/|res/|tests/|src/|AndroidManifest.xml|.*[.]sh$)' | while read -r path; do
+              mkdir -p "$(dirname "$path")"
+              gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/$path?ref=$SOURCE" > "$path"
+            done
+          fi
+          test -s src/Player.kt
       - name: Check physical mouse cursor in the TV overlay
         run: |
           python3 -m venv "$RUNNER_TEMP/ui"
