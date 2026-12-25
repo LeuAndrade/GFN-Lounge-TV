@@ -33,7 +33,8 @@ function authHtml(){
  const c=challenge;
  return `<div class="auth">${symbol}${brand}<div class="copy"><div class="label">GeForce NOW</div>
  <h1>${t('Entre para<br><em>começar a jogar.</em>','Sign in to<br><em>start playing.</em>')}</h1>
- <p>${t('Escaneie o QR Code com o celular e confirme o acesso à sua conta. Escolha o provedor da sua assinatura.','Scan the QR code with your phone and confirm access to your account. Choose your membership provider.')}</p>
+ <p>${t('Escolha seu provedor e escaneie o QR Code com o celular.','Select your provider and scan the QR code with your phone.')}</p>
+ <div class="adultNotice"><b>18+</b><span>${t('Ao entrar com sua conta, você declara ter 18 anos ou mais. O acesso aos jogos depende das regras do provedor e das permissões da conta.','By signing in, you declare that you are at least 18 years old. Game access depends on provider rules and account permissions.')}</span></div>
  <div class="flex">${btn('provider',providers[idx]||t('Provedor','Provider'),'settings')+btn('retry',t('Novo código','New code'),'refresh')}</div>
  ${btn('guest',t('Explorar sem entrar','Explore as a guest'),'games','gold')}</div>
  <div class="box">${c?`<div class="qr"><img alt="QR" src="${c.img}"></div><p>${esc(c.url)}</p><b class="code">${esc(c.code)}</b>`:`<div class="qr">${loginState?icon('refresh'):'<div class="spinner"></div>'}</div><p>${esc(loginState||t('Solicitando código…','Requesting code…'))}</p>`}</div>
@@ -372,10 +373,10 @@ function activate(act){
  break}
  case 'play':{
  if(account.guest){loginAgain();break}
- if(checking&&!resumable()){playQueued=true;return}
+ if(checking&&!resumable() && arg!=='ageRetry'){playQueued=true;return}
  const v=selected.variants[variant],resume=resumable()
  page='queue';queueStart=lastQueueReply=0;clearInterval(queueTimer);queueTimer=setInterval(clock,1000);render()
- post('play',{id:v?.id||selected.id,title:selected.title,owned:!!v?.owned,resume,game:selected});break}
+ post('play',{ageRetry:arg==='ageRetry' && !resume,id:v?.id||selected.id,title:selected.title,owned:!!v?.owned,resume,game:selected});break}
  case 'link':{
  const s=stores[i];if(s.linked){msg(t('Esta loja já está conectada.','Already connected.'));return}
  link=s.label;post('link',{store:s.store});msg(t('Solicitando acesso…','Requesting access…'));break}
@@ -473,6 +474,7 @@ function receive(k,d){
  case 'waitingVideo':if(el('status'))el('status').textContent=t('Aguardando o endereço do vídeo…','Waiting for the video address…');break
  case 'checkingSession':if(el('status'))el('status').textContent=t('Verificando se a partida entrou na fila…','Checking whether your session is queued…');break
  case 'pollRetry':if(el('status'))el('status').textContent=t('Reconectando à fila…','Reconnecting to the queue…');break
+ case 'ageReady':if(page==='detail'&&!modal&&!resumable())activate('play:ageRetry');break
  case 'launchFailure':launchProblem(d);break
  case 'account':directory={list:[],selected:d.selected||''};net={};account=d;challenge=null;catalog=null;homeIndex=0;go('home');break
  case 'home':{

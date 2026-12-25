@@ -23,12 +23,12 @@ jobs:
           apk=GFN_Lounge_TV_Preview_0.5.0.apk
           tag=v0.5.0-preview
           api="repos/$GH_REPO/releases"
-          old=942058340
+          old=942109769
           rid=497596409
           test "$(gh api "$api/tags/$tag" --jq .id)" = "$rid"
-          test "$(gh api "$api/assets/$old" --jq .digest)" = "sha256:65b9f6ec0baad8eee2a2c1b09ac15899c3ad023a724b8c158174c998912984db"
+          test "$(gh api "$api/assets/$old" --jq .digest)" = "sha256:5deff741c9f839c85c634b2f5187ebba629f27f571b6bcb5710a17d16f50b51e"
           cat release/parts/part-?? > staged-launch.apk
-          echo "5deff741c9f839c85c634b2f5187ebba629f27f571b6bcb5710a17d16f50b51e  staged-launch.apk" | sha256sum --check
+          echo "0e51729c2eb619cc00a0cccf7afb7571bc10c42a233b80fb5edc8504ea9e9c2d  staged-launch.apk" | sha256sum --check
           gh release upload "$tag" staged-launch.apk
           new=$(gh api "$api/$rid/assets" --jq '.[] | select(.name=="staged-launch.apk") | .id')
           test -n "$new"

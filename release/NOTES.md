@@ -5,11 +5,13 @@ Download **GFN_Lounge_TV_Preview_0.5.0.apk** under **Assets**. Requires Android 
 > [!IMPORTANT]
 > This preview uses a different signing key and package name. It installs alongside [v0.4.0](https://github.com/LeuAndrade/GFN-Lounge-TV/releases/tag/v0.4.0). Keep your existing installation and open **GFN Lounge TV Preview** to sign in again. Settings are separate.
 
-### Launch hotfix · same version
+### Sign-in notice and optional retry
 
-Install this APK over the previous 0.5.0 Preview. **Sign out on the TV and sign in again using the QR code** to refresh the permissions requested by the previous build. This update restores account information used when requesting a new session. If the provider returns HTTP 500 / Status 4 / 8A8C0000, the app can now suggest refreshing your login when the account age is missing. The error can also have other causes.
+Install this APK over the previous 0.5.0 Preview. The QR sign-in screen now displays an 18+ declaration in English and Brazilian Portuguese. Signing in does not override account restrictions or guarantee access to every title.
 
-[Source for this updated APK](https://github.com/LeuAndrade/GFN-Lounge-TV/tree/bd8f9138dcb3645b46aba93b02cbdfd9a6faad9aa8ded21048ffaa1225469af7)
+If you see HTTP 500 / Status 4 / 8A8C0000 with no active session and no age from the account, choose **Retry with my age**. You can enter your actual age for the app to send to the provider for that launch only. The app does not save the value. You can also retry without entering it or choose another server. The error may have other causes.
+
+[Source for this updated APK](https://github.com/LeuAndrade/GFN-Lounge-TV/tree/df91af9549015e33f4a89239b7f28c0c7fa9990d3b0a7bb6de4cfcad37d81622)
 
 ### What’s new
 
@@ -19,7 +21,7 @@ Install this APK over the previous 0.5.0 Preview. **Sign out on the TV and sign 
 - **MediaTek TVs** — Low latency and Direct MediaCodec now check the decoder’s reported limits and retry with fewer options if video fails to start.
 - **Stream diagnostics** — Stats separates the requested mode from the mode confirmed by the provider. A dash means the server has not reported a value. The panel heading shows the measured video resolution when available.
 - **Experimental 4K profile** — Settings → 4K profile → Samsung Tizen identifies the client as a Samsung TV on supported 4K requests. It is off by default. Your provider may reject this profile or restrict your account. A compatible plan and device are still required. 4K and 120 FPS depend on the server.
-- **Sign-in and launch** — The app uses the numeric age supplied by your provider when available. There is no local age prompt. Account restrictions still apply.
+- **Sign-in and launch** — Account information takes priority. Provider age checks and game licenses still apply.
 
 Thanks to [@jbalucha](https://github.com/jbalucha) for the [MediaTek fix](https://github.com/LeuAndrade/GFN-Lounge-TV/pull/1), [controller support](https://github.com/LeuAndrade/GFN-Lounge-TV/pull/2), [stream diagnostics](https://github.com/LeuAndrade/GFN-Lounge-TV/pull/3) and [4K profile](https://github.com/LeuAndrade/GFN-Lounge-TV/pull/4). The preview limits logging to stream modes and makes the alternative TV profile optional.
 
@@ -30,5 +32,5 @@ Automated tests covered controller slots, session requests, queue updates, and t
 ### APK SHA-256
 
 ```text
-5deff741c9f839c85c634b2f5187ebba629f27f571b6bcb5710a17d16f50b51e
+0e51729c2eb619cc00a0cccf7afb7571bc10c42a233b80fb5edc8504ea9e9c2d
 ```
