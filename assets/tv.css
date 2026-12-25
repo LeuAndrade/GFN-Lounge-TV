@@ -5,6 +5,7 @@
 :root{--gold:#ffdb1a;--muted:#b4b6c0;--dark:#090a0d;--line:#ffffff1a;--panel:#1a1b20}
 body{margin:0;font:400 1.23vw Inter,Arial,sans-serif;color:white;overflow:hidden;user-select:none}
 #app{position:fixed;inset:0;background:radial-gradient(ellipse at 85% -30%,#23242a,transparent 55%),var(--dark)}
+html.gameCursorOnly,html.gameCursorOnly *{cursor:none!important}
 body.play #app{background:transparent;display:none}
 svg{width:1.67vw;height:1.67vw;flex:none;vertical-align:middle}
 button{font:inherit;font-weight:700;background:#202126;color:white;border:.1vw solid var(--line);border-radius:.85vw;padding:0 1.36vw;height:3.55vw;display:inline-flex;gap:.65vw;align-items:center;justify-content:center;flex:none;white-space:nowrap;transition:background .13s,box-shadow .13s,transform .13s;cursor:pointer}

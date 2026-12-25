@@ -39,9 +39,26 @@ fun qr(url:String):String {
     return "data:image/png;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)
 }
 
+// The UI WebView covers both the native video surface and WebRTC video.
+// Resolve the icon here so a child cannot replace the in-game cursor with an arrow.
+class StreamRoot(context:android.content.Context):FrameLayout(context) {
+    private val invisible by lazy {
+        PointerIcon.create(Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888),0f,0f)
+    }
+    var gameCursorOnly=false
+        set(value){
+            if(field==value)return
+            field=value
+            // Invalidate the system icon even when the mouse is stationary.
+            pointerIcon=if(value)invisible else null
+        }
+    override fun onResolvePointerIcon(event:MotionEvent,pointerIndex:Int):PointerIcon? =
+        if(gameCursorOnly)invisible else super.onResolvePointerIcon(event,pointerIndex)
+}
+
 class Main: Activity(){
     val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
-    lateinit var root:FrameLayout
+    lateinit var root:StreamRoot
     val bindings by lazy { InputSettings(this) }
     lateinit var ui:WebView
     lateinit var vault:Vault
@@ -216,7 +233,7 @@ class Main: Activity(){
         vault=Vault(this)
         conf=JSONObject(vault.prefs.getString("config","{}")!!)
         Nvidia.locale=conf.optString("lang","pt_BR")
-        root=FrameLayout(this)
+        root=StreamRoot(this)
         setContentView(root)
         ui=WebView(this)
         ui.setBackgroundColor(Color.TRANSPARENT)
@@ -602,4 +619,3 @@ class Main: Activity(){
     }
 }
 fun encodeJson(v:Any)=if(v is String)JSONObject.quote(v) else v.toString()
-

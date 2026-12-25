@@ -205,7 +205,7 @@ function settings(){
  codec:['Codec',['AUTO','H264','H265','AV1'],[t('Automático','Automatic'),'H.264','HEVC / H.265','AV1'],t('O app prioriza o formato escolhido entre os que a TV e o servidor aceitarem.','The player prefers your choice among formats supported by both ends.')],
  stats:[t('Estatísticas','Statistics'),[false,true],[no(),yes()],t('Mostra FPS, tempo de decodificação, bitrate, latência, jitter e perdas na partida.','Show FPS, bitrate, latency and packet loss during gameplay.')],
  samsung4k:[t('Perfil 4K','4K profile'),[false,true],[t('Padrão','Default'),'Samsung Tizen'],t('Experimental. Em 4K o app se identifica como uma TV Samsung de 2023. O provedor pode recusar a sessão. O plano precisa permitir 4K.','Experimental. For 4K the app identifies as a 2023 Samsung TV. The provider may reject the session. Your plan must support 4K.')],
- capture:[t('Capturar mouse','Capture mouse'),[false,true],[no(),yes()],t('Oculta o cursor da TV e envia movimentos relativos durante a partida. Voltar libera o mouse.','Hide the TV cursor and send relative movement in game. Back releases the mouse.')],
+ capture:[t('Capturar mouse','Capture mouse'),[false,true],[no(),yes()],t('Envia movimentos relativos para não travar nas bordas. A seta da TV fica oculta durante a partida mesmo com esta opção desativada.','Send relative movement to avoid hitting screen edges. The TV pointer stays hidden during gameplay even when this setting is off.')],
  bindings:[t('Mapear teclas','Key mapping'),[0],[t('Editar','Edit')],t('Escolha uma tecla ou botão e a tecla enviada ao jogo, como Esc. Voltar continua abrindo o menu.','Assign a key or button to a remote keyboard key such as Esc. Back still opens the menu.')],
  ...(!account.guest?{age:[t('Minha idade','My age'),[],[],t('Informe, altere ou remova a idade salva nesta TV para sua conta. O app usa esse valor ao iniciar jogos quando o provedor não informa sua idade.','Set, change or remove the age saved on this TV for your account. It is used to start games when your provider does not supply an age.')]}:{}),
  lang:[t('Idioma','Language'),['pt_BR','en_US'],['Português (Brasil)','English (US)'],t('Altera a interface e o idioma solicitado ao serviço.','Change the interface and the language requested from the service.')]
@@ -523,10 +523,12 @@ function receive(k,d){
  case 'link':if(page==='store'&&link)choose(link,[t('Voltar','Back')],-1,()=>{},`<div class="qr"><img alt="QR" src="${d}"></div>`);break
  case 'queue':queueUpdate(d);break
  case 'connecting':clearInterval(queueTimer);document.querySelector('.queue')?.classList.remove('with-ad');if(el('eta')){el('eta').textContent='—';el('method').textContent='';el('fresh').textContent='';el('place').textContent='—'}if(el('status'))el('status').textContent=t('Conectando ao servidor…','Connecting to the server…');break
+ case 'gameCursorOnly':document.documentElement.classList.toggle('gameCursorOnly',!!d);break
  case 'playing':launchPending=false;requested=d.requested||'';granted=d.granted||'';streamWeb=!!d.web;streamStart=performance.now();sessionRegion=d.region||'';clearInterval(queueTimer);playing=true;page='playing';stats=d.stats;menu=mouse=sub=false;document.body.classList.add('play');render();break
  case 'overlay':modal=null;menu=d.menu;mouse=d.mouse;sub=false;overlayHtml();break
  case 'stats':if(stats&&playing)drawStats(d);break
  case 'stopped':
+ document.documentElement.classList.remove('gameCursorOnly')
  clearInterval(queueTimer);modal=null;playing=menu=mouse=sub=false;closeWeb();document.body.classList.remove('play');overlay.innerHTML=el('metrics').innerHTML='';page='detail';checkSessions(true);render();if(d)msg(d,true);break
  case 'message':msg(d);break
  case 'error':errorText=d;waiting=libraryBusy=false;net.working=false

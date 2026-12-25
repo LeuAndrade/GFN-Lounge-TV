@@ -381,7 +381,14 @@ class Player(val a:Main):StreamEngine.Listener{
     private var captureAsked=false
     fun capture(focused:Boolean=a.hasWindowFocus()){
         val view=a.ui
-        val enable=focused && active && !closed && !menu && cfg.optBoolean("capture",true)
+        // Pointer capture controls relative input only. Some TVs ignore the
+        // request, or lose capture when a mouse reconnects during a stream.
+        val inGame=focused && active && !closed && !menu
+        if(a.root.gameCursorOnly!=inGame){
+            a.root.gameCursorOnly=inGame
+            a.emit("gameCursorOnly",inGame)
+        }
+        val enable=inGame && cfg.optBoolean("capture",true)
         if(enable){
             if(!captureAsked && !view.hasPointerCapture()){
                 view.requestFocus()
