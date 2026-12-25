@@ -51,11 +51,27 @@ fun main(args:Array<String>)=runBlocking {
     failures(SessionException("rate",4,429),1)
     failures(IOException("timeout"),1)
     failures(CancellationException("back"),1)
-    check(Nvidia.ageClaim(JSONObject("""{"age":"27"}"""))==27)
-    check(Nvidia.ageClaim(JSONObject("""{"age":"18+"}"""))==null)
-    check(Nvidia.ageClaim(JSONObject())==null)
     val florida=n.regions.firstOrNull{it.name=="Florida (USA)"} ?: n.regions.first()
-    val game=r.copy(width=1920,height=1080,fps=60,userAge=27)
+    for(profile in listOf(true,false)){
+        val fake=OkHttpClient.Builder().addInterceptor{chain->
+            val req=chain.request()
+            val session=req.url.encodedPath=="/v2/session"
+            if(session){
+                check(req.header("nv-device-make")==if(profile)"SAMSUNG" else "LG")
+                val raw=Buffer()
+                req.body!!.writeTo(raw)
+                check(!JSONObject(raw.readUtf8()).getJSONObject("sessionRequestData").has("userAge"))
+            }
+            val answer=JSONObject("""{"session":{"status":1,"sessionId":"test-4k","sessionRequestData":{"clientRequestMonitorSettings":[{"widthInPixels":3840,"heightInPixels":2160,"framesPerSecond":120}]}}}""")
+            if(profile)answer.getJSONObject("session").put("monitorSettings",org.json.JSONArray("""[{"widthInPixels":3840,"heightInPixels":2160,"framesPerSecond":60}]"""))
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(if(session)200 else 404)
+                .message("test").body(answer.toString().toResponseBody()).build()
+        }.build()
+        val seat=Cloudmatch(fake){"test"}.create(florida.url,r.copy(route=app.kumori.tv.data.Route.TV,width=3840,height=2160,samsung4k=profile))
+        if(profile)check(seat.height==2160 && seat.fps==60) else check(seat.height==null && seat.fps==null)
+    }
+    println("4K profiles OK, request excluded from grant, no userAge")
+    val game=r.copy(width=1920,height=1080,fps=60)
     val plan=SessionStart.attempts(n,florida.name,game)
     val failed="""{"requestStatus":{"statusCode":4,"statusDescription":"INTERNAL_ERROR_STATUS 8A8C0000","unifiedErrorCode":0},"session":{"sessionId":"ref-error","errorCode":1,"status":7}}"""
     val queued="""{"requestStatus":{"statusCode":1},"session":{"sessionId":"ref-error","status":1,"sessionRequestData":{"appId":12345},"seatSetupInfo":{"queuePosition":42}}}"""
@@ -78,7 +94,7 @@ fun main(args:Array<String>)=runBlocking {
                 "POST /v2/session"->{
                     starts++
                     val data=JSONObject(buf.readUtf8()).getJSONObject("sessionRequestData")
-                    check(data.get("userAge")==27 && data.get("appId")==12345)
+                    check(!data.has("userAge") && data.get("appId")==12345)
                     check(data.getString("networkTestSessionId")=="probe-$starts")
                     if(starts>1 && scenario!="permanent")200 to success
                     else 500 to if(scenario=="invalid")failed.replace("ref-error","../other") else failed

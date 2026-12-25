@@ -42,6 +42,7 @@ fun qr(url:String):String {
 class Main: Activity(){
     val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     lateinit var root:FrameLayout
+    val bindings by lazy { InputSettings(this) }
     lateinit var ui:WebView
     lateinit var vault:Vault
     var auth:Nvidia.Tokens?=null
@@ -196,6 +197,7 @@ class Main: Activity(){
         ui.webViewClient=media
         ui.addJavascriptInterface(Bridge(),"TV")
         root.addView(ui)
+        ui.setOnCapturedPointerListener { _,event -> player?.motion(event)==true }
         ui.requestFocus()
         ui.loadUrl("https://prisma.invalid/index.html")
         scope.launch{while(isActive){delay(60000);if(enabled && player==null && hasWindowFocus() && System.currentTimeMillis()-lastLoad>900000) refresh()}}
@@ -203,12 +205,12 @@ class Main: Activity(){
     override fun onWindowFocusChanged(f:Boolean){
         super.onWindowFocusChanged(f)
         if(f)window.decorView.systemUiVisibility=5894
+        player?.let { if(!f)it.reset();it.capture(f) }
     }
     override fun onPause(){player?.queueVideo?.visibility(false);super.onPause()}
     override fun onResume(){super.onResume();player?.queueVideo?.visibility(true);if(enabled && player==null && System.currentTimeMillis()-lastLoad>180000)refresh()}
     override fun onLowMemory(){super.onLowMemory();media.clear()}
     override fun onDestroy(){
-        ageDialog?.dismiss();suppliedAge=null
         player?.close()
         scope.cancel()
         ui.removeJavascriptInterface("TV")
@@ -219,6 +221,11 @@ class Main: Activity(){
     override fun onBackPressed(){ if(player?.back()!=true)js("back()") }
     override fun dispatchKeyEvent(e:KeyEvent):Boolean {
         if(e.keyCode==KeyEvent.KEYCODE_BACK){
+            if(player?.active==true && player?.menu==false){
+                // Some mice also emit Android Back on right-click.
+                if(e.isFromSource(InputDevice.SOURCE_MOUSE) || e.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE))return true
+                if(bindings.keyboardBack(e) && bindings.mapped(e)!=null && player?.key(e)==true)return true
+            }
             if(e.action==0 && e.repeatCount==0)onBackPressed()
             return true
         }
@@ -232,6 +239,10 @@ class Main: Activity(){
     }
     var lastDir=""
     var dirTime=0L
+    override fun dispatchTouchEvent(e:MotionEvent):Boolean{
+        if(e.isFromSource(InputDevice.SOURCE_MOUSE) && player?.motion(e)==true)return true
+        return super.dispatchTouchEvent(e)
+    }
     override fun dispatchGenericMotionEvent(e:MotionEvent):Boolean{
         if(player?.motion(e)==true)return true
         if(e.isFromSource(InputDevice.SOURCE_JOYSTICK)){
@@ -284,7 +295,7 @@ class Main: Activity(){
                         signIn()
                     }}
                     "guest"->{login?.cancel();auth=null;startCatalog()}
-                    "logout"->{login?.cancel();stopCatalog();vault.clear();loadRecent(null);pendingGame=null;suppliedAge=null;auth=null;enabled=false;publicGames=emptyList();homeGames=emptyList();vpc="";media.clear();emit("reset");login=job{loadProviders();signIn()}}
+                    "logout"->{login?.cancel();stopCatalog();vault.clear();loadRecent(null);pendingGame=null;auth=null;enabled=false;publicGames=emptyList();homeGames=emptyList();vpc="";media.clear();emit("reset");login=job{loadProviders();signIn()}}
                     "refresh"->refresh()
                     "list"->list(o)
                     "search"->dialog(false,o.optString("q"))
@@ -305,6 +316,7 @@ class Main: Activity(){
                     "cancelLink"->storeJob?.cancel()
                     "servers"->probeServers(o.optBoolean("force"))
                     "chooseServer"->chooseServer(o.optString("name"))
+                    "bindings"->bindings.show()
                     "test"->{testJob?.cancel();testJob=job{network()}}
                     "checkGame"->checkGame(o)
                     "play"->if(auth!=null)startGame(o)
@@ -313,59 +325,15 @@ class Main: Activity(){
             }
         }
     }
-    private var suppliedAge:Int?=null
-    private var ageAsked=false
-    private var ageDialog:AlertDialog?=null
     private fun startGame(o:JSONObject) {
-        if(player!=null || ageDialog!=null)return
-        val account=auth?:return
-        val fromAccount=Nvidia.ageForLaunch(account)
-        fun begin(age:Int?) {
-            if(isFinishing || isDestroyed || player!=null || auth==null)return
-            stopCatalog()
-            publicGames=emptyList();homeGames=emptyList()
-            pendingGame=o.optJSONObject("game")
-            val p=Player(this)
-            player=p
-            p.begin(o.getString("id"),o.getString("title"),o.optBoolean("owned"),age,o.optBoolean("resume"))
-        }
-        if(o.optBoolean("resume") || fromAccount!=null || ageAsked){begin(fromAccount?:suppliedAge);return}
-        val field=EditText(this).apply {
-            inputType=android.text.InputType.TYPE_CLASS_NUMBER
-            filters=arrayOf(android.text.InputFilter.LengthFilter(3))
-            imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_DONE or android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-            isSaveEnabled=false
-            importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-            hint=tr("Idade em anos","Age in years")
-            setSingleLine()
-        }
-        val box=AlertDialog.Builder(this)
-            .setTitle(tr("Idade para a partida","Age for this session"))
-            .setMessage(tr("A conta não informou sua idade. O GeForce NOW pode precisar dela para abrir jogos. Se quiser, informe sua idade real. Ela será enviada ao provedor e ficará só na memória até sair da conta ou fechar o app.",
-                "Your account did not supply an age. GeForce NOW may need it to start games. You may enter your actual age. It is sent to your provider and kept in memory until you sign out or close the app."))
-            .setView(field)
-            .setPositiveButton(tr("Continuar","Continue"),null)
-            .setNeutralButton(tr("Pular","Skip")){_,_->ageAsked=true;begin(null)}
-            .setNegativeButton(tr("Cancelar","Cancel")){_,_->emit("stopped","")}
-            .setOnCancelListener{emit("stopped","")}
-            .setOnDismissListener{ageDialog=null}.create()
-        ageDialog=box
-        box.show()
-        box.getButton(-1).setOnClickListener{
-            val age=field.text.toString().trim().toIntOrNull()
-            if(age==null || age !in 1..125){
-                field.error=tr("Confira sua idade ou escolha Pular.","Check your age or select Skip.")
-            }else{
-                ageAsked=true
-                suppliedAge=age
-                box.dismiss()
-                begin(age)
-            }
-        }
-        field.setOnEditorActionListener{_,action,_->
-            if(action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){box.getButton(-1).performClick();true}else false
-        }
-        field.requestFocus()
+        if(isFinishing || isDestroyed || player!=null || auth==null)return
+        stopCatalog()
+        publicGames=emptyList()
+        homeGames=emptyList()
+        pendingGame=o.optJSONObject("game")
+        val p=Player(this)
+        player=p
+        p.begin(o.getString("id"),o.getString("title"),o.optBoolean("owned"),o.optBoolean("resume"))
     }
     private suspend fun loadProviders(){
         providers=Nvidia.providers()
@@ -407,7 +375,6 @@ class Main: Activity(){
         t.service()
     }
     fun startCatalog(){
-        ageAsked=false;suppliedAge=null
         vpc=""
         servers=null
         enabled=true
@@ -440,7 +407,7 @@ class Main: Activity(){
             }else{
                 val t=try{token()}catch(e:ApiException){
                     if(e.code==401||e.code==400){
-                        enabled=false;auth=null;suppliedAge=null;vault.clear();emit("reset")
+                        enabled=false;auth=null;vault.clear();emit("reset")
                         login=job{signIn()};return@job
                     }
                     throw e

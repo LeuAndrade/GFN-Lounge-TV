@@ -43,7 +43,7 @@ fun main()=runBlocking {
                     val data=JSONObject(buf.readUtf8())
                     check(data.getInt("action")==2 && data.getString("data")=="RESUME")
                     val r=data.getJSONObject("sessionRequestData")
-                    check(!r.has("clientRequestMonitorSettings")&&!r.has("requestedStreamingFeatures"))
+                    check(!r.has("userAge")&&!r.has("clientRequestMonitorSettings")&&!r.has("requestedStreamingFeatures"))
                     check(r.getInt("appId")==4321 && r.getBoolean("enablePersistingInGameSettings"))
                     check(r.getString("deviceHashId")==request.header("x-device-id"))
                     if(mode=="notpaused")"""{"requestStatus":{"statusCode":34}}""" else """{"requestStatus":{"statusCode":1}}"""

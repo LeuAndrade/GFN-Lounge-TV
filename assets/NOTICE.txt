@@ -1,4 +1,4 @@
-GFN Lounge TV 0.4.0 • Cliente independente para Android TV
+GFN Lounge TV 0.5.0 • Cliente independente para Android TV
 GeForce NOW e NVIDIA são marcas dos respectivos titulares.
 
 Integração adaptada de Kumori (miirys, MIT)
@@ -24,3 +24,6 @@ https://github.com/rsms/inter
 OkHttp 4.12.0 e Okio 3.6.0 (Square), Kotlin 2.1.21 e corrotinas 1.9.0 (JetBrains),
 ZXing Core 3.5.3 (ZXing authors). Apache License 2.0.
 Os arquivos de licença acompanham este aviso.
+
+MediaTek decoder, controller slots, stream diagnostics and 4K profile
+Based on contributions by @jbalucha (GFN Lounge TV pull requests #1–4).

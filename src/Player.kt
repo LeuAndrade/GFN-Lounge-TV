@@ -51,18 +51,21 @@ class Player(val a:Main):StreamEngine.Listener{
     var mouse=false
     var closed=false
     lateinit var config:StreamEngine.Config
-    var buttons=0
-    var hat=0
-    val axes=IntArray(6)
+    /** One controller's state. Each physical gamepad gets its own slot, 0 to 3. */
+    class Pad{var buttons=0;var hat=0;val axes=IntArray(6);var changed=false}
+    val pads=arrayOfNulls<Pad>(4)
+    /** Input device id -> its slot. The remote and keyboards have none: they share slot 0. */
+    val slots=PadSlots()
+    /** The slots in use as NVIDIA reads them: bit i for slot i, bit i+8 marks it as an XInput pad. */
+    val connected get()=slots.bitmap
     var dx=0f
     var dy=0f
-    var changed=false
     var currentRegion=""
     var tries=0
     var allocatedMode=""
     var failure:JSONObject?=null
     fun ui(block:()->Unit){a.runOnUiThread{if(!closed && a.player===this)block()}}
-    fun begin(id:String,title:String,owned:Boolean,age:Int?,resume:Boolean){
+    fun begin(id:String,title:String,owned:Boolean,resume:Boolean){
         resuming=resume
         gameId=id
         a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -74,7 +77,7 @@ class Player(val a:Main):StreamEngine.Listener{
                 val max=cfg.optInt("rate",35)*1000
                 val codec=cfg.optString("codec","AUTO")
                 val r=LaunchRequest(id,w,h,fps,8,!web && mode!=0,Nvidia.locale,"en-US",title,owned,
-                    route=if(h>=2160)Route.TV else Route.WEB,codec=codec,maxKbps=max,userAge=age)
+                    route=if(h>=2160)Route.TV else Route.WEB,codec=codec,maxKbps=max,samsung4k=h>=2160 && cfg.optBoolean("samsung4k"))
                 a.ending?.takeIf{it.isActive}?.let{previous->
                     a.emit("finishing")
                     if(withTimeoutOrNull(15000){previous.join();true}!=true)error(a.tr("A sessão anterior ainda está sendo encerrada.","The previous session is still ending."))
@@ -181,6 +184,8 @@ class Player(val a:Main):StreamEngine.Listener{
                 confirm?.dismiss()
                 queueVideo.release()
                 config=StreamEngine.Config(s.width?:accepted.width,s.height?:accepted.height,s.fps?:accepted.fps,max,codec,8)
+                val granted=if(s.width!=null && s.height!=null)"${s.width}x${s.height}@${s.fps?:"?"}" else "unknown"
+                android.util.Log.i("GFNLounge","requested ${r.width}x${r.height}@${r.fps}, attempted ${accepted.width}x${accepted.height}@${accepted.fps} via ${accepted.route}, granted $granted")
                 a.emit("connecting")
                 a.media.paused=true
                 a.media.clear()
@@ -289,6 +294,10 @@ class Player(val a:Main):StreamEngine.Listener{
                 mouse=o.optBoolean("mouse")
                 reset()
             }
+            "escape"->if(active && menu){
+                sendKey(true,Keymap.ESCAPE)
+                sendKey(false,Keymap.ESCAPE)
+            }
             "keyboard"->a.dialog(true)
             "stats"->{
                 stats=o.optBoolean("value")
@@ -318,9 +327,10 @@ class Player(val a:Main):StreamEngine.Listener{
     override fun onFirstFrame()=ui{
         if(active)return@ui
         active=true
+        capture()
         a.recordGame(gameId,cloud?.regionBase.orEmpty())
         timer?.cancel()
-        a.emit("playing",obj("web" to web,"stats" to stats,"region" to currentRegion))
+        a.emit("playing",obj("web" to web,"requested" to "${cfg.optInt("height",1080)}p · ${cfg.optInt("fps",60)} FPS","granted" to cloud?.height?.let{"${it}p · ${cloud?.fps?:"?"} FPS"},"stats" to stats,"region" to currentRegion))
         if(tries>1)a.message("$currentRegion  •  ${config.height}p  •  ${config.fps} FPS")
         padJob=a.scope.launch{
             var tick=0
@@ -328,11 +338,15 @@ class Player(val a:Main):StreamEngine.Listener{
                 delay(12)
                 tick++
                 if(!menu){
+                    if(tick%80==0)dropGonePads()
                     if(mouse){
-                        val b=buttons or hat
-                        dx+=axes[2]/2000f+(if(b and 8>0)10 else if(b and 4>0)-10 else 0)
-                        dy+=-axes[3]/2000f+(if(b and 2>0)10 else if(b and 1>0)-10 else 0)
-                    }else if(changed || tick%9==0)pad()
+                        val p=pads.firstOrNull{it!=null && (it.buttons!=0 || it.hat!=0 || it.axes[2]!=0 || it.axes[3]!=0)}
+                        if(p!=null){
+                            val b=p.buttons or p.hat
+                            dx+=p.axes[2]/2000f+(if(b and 8>0)10 else if(b and 4>0)-10 else 0)
+                            dy+=-p.axes[3]/2000f+(if(b and 2>0)10 else if(b and 1>0)-10 else 0)
+                        }
+                    }else for(i in 0..3){val p=pads[i]?:continue;if(p.changed || tick%9==0)pad(i)}
                     val x=dx.toInt(); val y=dy.toInt()
                     if(x!=0 || y!=0){dx-=x;dy-=y;if(web)packet(enc.mouseMove(x,y))else engine?.sendMouseMove(x,y)}
                 }
@@ -359,16 +373,81 @@ class Player(val a:Main):StreamEngine.Listener{
         if(!active)confirmExit() else {if(mouse){mouse=false;reset()} else {menu=!menu;reset()};a.emit("overlay",obj("menu" to menu,"mouse" to mouse))}
         return true
     }
+    private val pressed=mutableMapOf<Pair<Int,Int>,Keymap.Key>()
+    private var physicalButtons=0
+    private var captureAsked=false
+    fun capture(focused:Boolean=a.hasWindowFocus()){
+        val view=a.ui
+        val enable=focused && active && !closed && !menu && cfg.optBoolean("capture",true)
+        if(enable){
+            if(!captureAsked && !view.hasPointerCapture()){
+                view.requestFocus()
+                captureAsked=runCatching{view.requestPointerCapture()}.isSuccess
+            }
+        }else{
+            if(captureAsked || view.hasPointerCapture())runCatching{view.releasePointerCapture()}
+            captureAsked=false
+        }
+        lastX=Float.NaN
+    }
     fun reset(){
-        buttons=0;hat=0;axes.fill(0);dx=0f;dy=0f
-        if(active){pad();click(false,1);click(false,3)}
+        pressed.values.forEach{sendKey(false,it)}
+        pressed.clear()
+        physicalButtons=0
+        capture()
+
+        for(p in pads)if(p!=null){p.buttons=0;p.hat=0;p.axes.fill(0)}
+        dx=0f;dy=0f
+        if(active){for(i in 0..3)if(pads[i]!=null)pad(i,true);click(false,1);click(false,2);click(false,3)}
     }
     fun packet(b:ByteArray){a.js("rtcPacket('"+Base64.encodeToString(b,Base64.NO_WRAP)+"')")}
-    fun pad(){
-        changed=false
-        val b=buttons or hat
-        if(web)packet(enc.gamepad(0,1,b,axes[0],axes[1],axes[2],axes[3],axes[4],axes[5],false))
-        else engine?.sendGamepad(0,1,b,axes[0],axes[1],axes[2],axes[3],axes[4],axes[5])
+    /** Sends slot [i]'s state. [announce] sends it on the reliable channel, as a controller arriving or leaving. */
+    fun pad(i:Int,announce:Boolean=false){
+        val p=pads[i]?:return
+        p.changed=false
+        val b=p.buttons or p.hat;val x=p.axes
+        if(web)packet(enc.gamepad(i,connected,b,x[0],x[1],x[2],x[3],x[4],x[5],false))
+        else engine?.sendGamepad(i,connected,b,x[0],x[1],x[2],x[3],x[4],x[5],reliable=announce)
+    }
+    /**
+     * The slot for this event. A gamepad gets the lowest free slot the first time it is used, so
+     * the first controller to press something is player 1. The remote and keyboards share slot 0.
+     * Returns -1 for a fifth controller: there are four slots, and it is ignored.
+     */
+    fun padFor(e:InputEvent):Int{
+        // A real controller has both: TV remotes can claim to be a joystick, and Android's
+        // virtual search device claims to be a gamepad.
+        val d=e.device
+        val gamepad=d!=null && !d.isVirtual && d.supportsSource(InputDevice.SOURCE_GAMEPAD) && d.supportsSource(InputDevice.SOURCE_JOYSTICK)
+        if(!gamepad){addPad(0);return 0}
+        slots.lookup(e.deviceId)?.let{return it}
+        dropGonePads()
+        val i=slots.claim(e.deviceId)
+        if(i<0)return -1
+        addPad(i)
+        return i
+    }
+    /** Puts slot [i] in the bitmap; a new controller is announced with a neutral report. */
+    fun addPad(i:Int){
+        if(pads[i]!=null)return
+        pads[i]=Pad()
+        slots.connect(i)
+        if(active)pad(i,announce=true)
+    }
+    /**
+     * A gamepad that was switched off or unplugged: release its buttons under the old bitmap,
+     * then announce the bitmap without it, with a neutral report on its own slot.
+     */
+    fun dropGonePads(){
+        for((dev,i) in slots.disconnected{InputDevice.getDevice(it)!=null}){
+            val p=pads[i]?:continue
+            p.buttons=0;p.hat=0;p.axes.fill(0)
+            pad(i,announce=true)
+            pads[i]=null
+            slots.release(dev)
+            if(web)packet(enc.gamepad(i,connected,0,0,0,0,0,0,0,false))
+            else engine?.sendGamepad(i,connected,0,0,0,0,0,0,0,reliable=true)
+        }
     }
     fun click(d:Boolean,n:Int){if(web)packet(enc.mouseButton(d,n))else engine?.sendMouseButton(d,n)}
     fun sendKey(d:Boolean,k:Keymap.Key,mods:Int=0){if(web)packet(enc.key(d,k.vk,k.scan,mods))else engine?.sendKey(d,k,mods)}
@@ -391,18 +470,27 @@ class Player(val a:Main):StreamEngine.Listener{
         val down=e.action==KeyEvent.ACTION_DOWN
         val k=e.keyCode
         if(k==KEYCODE_MENU||k==KEYCODE_BUTTON_MODE){if(down&&e.repeatCount==0)back();return true}
+        val mapped=a.bindings.mapped(e)
+        if(mapped!=null){
+            if(down)pressed[e.deviceId to k]=mapped else pressed.remove(e.deviceId to k)
+            sendKey(down,mapped,Keymap.modifiers(e))
+            return true
+        }
         if(mouse && k in listOf(23,66,96,97)){click(down,if(k==97)3 else 1);return true}
         val mask=when(k){
             19->1;20->2;21->4;22->8;108->16;109->32;106->64;107->128;102->256;103->512
             96,23->4096;97->8192;99->16384;100->32768;else->0
         }
-        if(k==104||k==105){axes[k-104]=if(down)255 else 0;pad();return true}
+        if(k==104||k==105){val i=padFor(e);if(i<0)return true;pads[i]!!.axes[k-104]=if(down)255 else 0;pad(i);return true}
         if(mask!=0 && (mouse||e.device?.keyboardType!=InputDevice.KEYBOARD_TYPE_ALPHABETIC||e.isFromSource(InputDevice.SOURCE_GAMEPAD)||k>=96)){
-            buttons=if(down)buttons or mask else buttons and mask.inv()
-            if(!mouse)pad()
+            val i=padFor(e);if(i<0)return true
+            val p=pads[i]!!
+            p.buttons=if(down)p.buttons or mask else p.buttons and mask.inv()
+            if(!mouse)pad(i)
             return true
         }
         val key=Keymap.of(k)?:return false
+        if(down)pressed[e.deviceId to k]=key else pressed.remove(e.deviceId to k)
         sendKey(down,key,Keymap.modifiers(e))
         return true
     }
@@ -413,17 +501,36 @@ class Player(val a:Main):StreamEngine.Listener{
         fun axis(i:Int)=e.getAxisValue(i)
         if(e.isFromSource(InputDevice.SOURCE_JOYSTICK)){
             fun stick(i:Int)=axis(i).let{if(abs(it)<0.1f)0 else (it*32767).toInt().coerceIn(-32767,32767)}
-            axes[0]=(max(axis(17),axis(23))*255).toInt()
-            axes[1]=(max(axis(18),axis(22))*255).toInt()
-            axes[2]=stick(0);axes[3]=-stick(1);axes[4]=stick(11);axes[5]=-stick(14)
-            hat=(if(axis(15)<-.5f)4 else if(axis(15)>.5f)8 else 0) or (if(axis(16)<-.5f)1 else if(axis(16)>.5f)2 else 0)
-            changed=true;return true
+            val i=padFor(e);if(i<0)return true
+            val p=pads[i]!!;val x=p.axes
+            x[0]=(max(axis(17),axis(23))*255).toInt()
+            x[1]=(max(axis(18),axis(22))*255).toInt()
+            x[2]=stick(0);x[3]=-stick(1);x[4]=stick(11);x[5]=-stick(14)
+            p.hat=(if(axis(15)<-.5f)4 else if(axis(15)>.5f)8 else 0) or (if(axis(16)<-.5f)1 else if(axis(16)>.5f)2 else 0)
+            p.changed=true;return true
         }
-        if(e.isFromSource(InputDevice.SOURCE_MOUSE)){
-            if(!lastX.isNaN()){dx+=e.x-lastX;dy+=e.y-lastY}
-            lastX=e.x;lastY=e.y
-            if(e.action==ACTION_SCROLL){val d=(axis(9)*120).toInt();if(web)packet(enc.wheel(d))else engine?.sendWheel(d)}
-            if(e.action==ACTION_BUTTON_PRESS||e.action==ACTION_BUTTON_RELEASE)click(e.action==ACTION_BUTTON_PRESS,if(e.actionButton==2)3 else 1)
+        val relative=e.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)
+        if(relative || e.isFromSource(InputDevice.SOURCE_MOUSE)){
+            if(e.actionMasked==ACTION_SCROLL){
+                val delta=(axis(AXIS_VSCROLL)*120).toInt()
+                if(web)packet(enc.wheel(delta))else engine?.sendWheel(delta)
+                return true
+            }
+            if(relative){
+                if(e.actionMasked==ACTION_MOVE || e.actionMasked==ACTION_HOVER_MOVE){
+                    for(i in 0 until e.historySize){dx+=e.getHistoricalX(i);dy+=e.getHistoricalY(i)}
+                    dx+=e.x;dy+=e.y
+                }
+            }else{
+                if(!lastX.isNaN()){dx+=e.x-lastX;dy+=e.y-lastY}
+                lastX=e.x;lastY=e.y
+            }
+            val state=if(e.actionMasked==ACTION_CANCEL)0 else e.buttonState
+            val changed=physicalButtons xor state
+            if(changed and BUTTON_PRIMARY!=0)click(state and BUTTON_PRIMARY!=0,1)
+            if(changed and BUTTON_SECONDARY!=0)click(state and BUTTON_SECONDARY!=0,3)
+            if(changed and BUTTON_TERTIARY!=0)click(state and BUTTON_TERTIARY!=0,2)
+            physicalButtons=state
             return true
         }
         return false
@@ -431,6 +538,7 @@ class Player(val a:Main):StreamEngine.Listener{
     fun close(reason:String="",terminate:Boolean=!active && !resuming){
         if(closed)return
         closed=true
+        capture(false)
         confirm?.dismiss()
         queueVideo.release()
         timer?.cancel();padJob?.cancel();mainJob?.cancel()

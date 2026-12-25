@@ -41,6 +41,12 @@ with sync_playwright() as pw:
  keys('Escape','ArrowLeft')
  ev('go("settings")')
  snap('settings')
+ ev('activate("set:bindings")')
+ assert ev('calls.at(-1).a')=='bindings'
+ ev('activate("set:samsung4k");activate("opt:1")')
+ assert ev('cfg.samsung4k && cfg.capture')
+ ev('activate("set:capture");activate("opt:0");render("set:engine")')
+ assert not ev('cfg.capture')
  keys('ArrowDown','Enter','ArrowDown','Enter')
  assert ev('cfg.decoder')==1
  ev('account.provider="ABYA";account.guest=false;receive("servers",{list:[{name:"LATAM South",ping:28}],local:"LATAM South",selected:""})')
@@ -116,7 +122,7 @@ with sync_playwright() as pw:
  keys('ArrowUp','Enter')
  assert ev('calls.at(-1).name===""')
  ev('receive("servers",{list:[{name:"LATAM South",ping:28}],local:"LATAM South",selected:""});receive("sessions",{seq:sessionSeq,ok:true,ids:[]});activate("play")')
- ev('receive("playing",{stats:true,region:"LATAM South"});receive("overlay",{menu:true,mouse:false})')
+ ev('receive("playing",{stats:true,region:"LATAM South",requested:"2160p · 120 FPS",granted:"1080p · 60 FPS"});receive("overlay",{menu:true,mouse:false})')
  ev('receive("stats",{w:1920,h:1080,codec:"H264",fps:60,rx:60,decode:3.2,mb:25.5,ping:31,jitter:1.6,buffer:4.2,loss:0.2,audioLoss:0,lost:19,freezes:1,dropped:4,decoded:38433,nacks:5,pli:2,protocol:"UDP",decoder:"MediaCodec"})')
  assert '3,2 ms' in ev('document.querySelector("#metrics").textContent')
  snap('metrics')
@@ -126,7 +132,11 @@ with sync_playwright() as pw:
  }''')
  assert abs(ev('calc.decode')-4)<0.001 and abs(ev('calc.buffer')-3)<0.001
 
- keys('ArrowRight','ArrowRight','Enter','Enter')
+ assert ev('document.getElementById("metrics").textContent.includes("2160p · 120 FPS") && document.getElementById("metrics").textContent.includes("1080p · 60 FPS")')
+ keys('ArrowRight','ArrowRight','Enter')
+ assert ev('calls.at(-2).a==="escape" && !menu')
+ ev('receive("overlay",{menu:true,mouse:false})')
+ keys('ArrowRight','ArrowRight','ArrowRight','Enter','Enter')
  assert ev('calls.at(-1).a')=='stats'
  assert ev('document.querySelector("#metrics").textContent')==''
  keys('ArrowRight','Enter')

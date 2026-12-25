@@ -1,6 +1,6 @@
 'use strict';
 const el=id=>document.getElementById(id), app=el('app'),overlay=el('overlay'),t=(pt,en)=>cfg.lang==='en_US'?en:pt;
-let cfg={height:1080,fps:60,rate:35,codec:'AUTO',engine:'native',decoder:0,stats:false,lang:'pt_BR'};
+let cfg={height:1080,fps:60,rate:35,codec:'AUTO',engine:'native',decoder:0,samsung4k:false,capture:true,bindings:0,stats:false,lang:'pt_BR'};
 let page='login',account={},catalog=null,providers=[],idx=0,challenge=null,loginState='',homeIndex=0,selected,variant=0,
     query='',genre='',desc=false,seq=0,cursor='',items=[],limit=20,waiting=false,stores=[],link='',net={},stats=false,sub=false,playing=false,
     queueStart=0,queueTimer,toastTimer,goBack,modal=null,modalFocus=null,menu=false,mouse=false,errorText='',libraryBusy=false;
@@ -99,7 +99,7 @@ function requestList(more=false){
  post('list',{q:query,genre,desc,cursor,seq:++seq})
 }
 let sessionSeq=0, openStores=[], checking=false, storePicked=false, playQueued=false, lastCheckFailed=false;
-let sessionRegion='',streamWeb=false,streamStart=0;
+let requested='',granted='',sessionRegion='',streamWeb=false,streamStart=0;
 function resumable(){return openStores.includes(String(selected?.variants[variant]?.id||selected?.id))}
 function checkSessions(fresh=false){
  if(fresh){openStores=[];checking=playQueued=lastCheckFailed=false;storePicked=false}
@@ -201,6 +201,9 @@ function settings(){
  rate:['Bitrate',[5,10,15,20,25,30,35,40,45,50,60,65,75,85,100],null,t('Limite solicitado em megabits por segundo. Reduza se houver travamentos.','Requested limit in megabits per second. Reduce it if playback stutters.')],
  codec:['Codec',['AUTO','H264','H265','AV1'],[t('Automático','Automatic'),'H.264','HEVC / H.265','AV1'],t('O app prioriza o formato escolhido entre os que a TV e o servidor aceitarem.','The player prefers your choice among formats supported by both ends.')],
  stats:[t('Estatísticas','Statistics'),[false,true],[no(),yes()],t('Mostra FPS, tempo de decodificação, bitrate, latência, jitter e perdas na partida.','Show FPS, bitrate, latency and packet loss during gameplay.')],
+ samsung4k:[t('Perfil 4K','4K profile'),[false,true],[t('Padrão','Default'),'Samsung Tizen'],t('Experimental. Em 4K o app se identifica como uma TV Samsung de 2023. O provedor pode recusar a sessão. O plano precisa permitir 4K.','Experimental. For 4K the app identifies as a 2023 Samsung TV. The provider may reject the session. Your plan must support 4K.')],
+ capture:[t('Capturar mouse','Capture mouse'),[false,true],[no(),yes()],t('Oculta o cursor da TV e envia movimentos relativos durante a partida. Voltar libera o mouse.','Hide the TV cursor and send relative movement in game. Back releases the mouse.')],
+ bindings:[t('Mapear teclas','Key mapping'),[0],[t('Editar','Edit')],t('Escolha uma tecla ou botão e a tecla enviada ao jogo, como Esc. Voltar continua abrindo o menu.','Assign a key or button to a remote keyboard key such as Esc. Back still opens the menu.')],
  lang:[t('Idioma','Language'),['pt_BR','en_US'],['Português (Brasil)','English (US)'],t('Altera a interface e o idioma solicitado ao serviço.','Change the interface and the language requested from the service.')]
  }}
 function settingLabels(s){return s[2]||s[1].map(v=>v+' Mbps')}
@@ -232,6 +235,7 @@ function drawStats(d){
  const output=el('metrics')
  output.innerHTML=`<div class="stathead"><b>${esc(heading)}</b><em>${duration}</em></div>
  <div class="statmain"><div>FPS<b>${text(d.fps)}</b></div><div>Decode<b>${ms(d.decode)}</b></div><div>Ping<b>${text(d.ping,' ms')}</b></div></div>`+
+ (requested?row(t('Solicitado','Requested'),esc(requested))+row(t('Servidor','Granted'),esc(granted||'—')):'')+
  row(t('FPS recebidos','Received FPS'),text(d.rx,'',1))+
  row(t('Bitrate de vídeo','Video bitrate'),mb(d.mb))+
  (Number.isFinite(d.bandwidth)?row(t('Banda disponível','Available bandwidth'),mb(d.bandwidth)):'')+
@@ -248,7 +252,7 @@ function overlayHtml(){
  if(!menu){overlay.innerHTML='';return}
  overlay.innerHTML=`<div class="bar">${sub?
  btn('toggle',t('Estatísticas','Stats')+' · '+(stats?yes():no()),'stats')+btn('stop',t('Sair da partida','End session'),'logout'):
- btn('keyboard',t('Teclado','Keyboard'),'keyboard')+btn('mouse','Mouse','mouse')+btn('more','','more','',t('Mais','More'))}</div>`;
+ btn('keyboard',t('Teclado','Keyboard'),'keyboard')+btn('mouse','Mouse','mouse')+btn('escape','Esc')+btn('more','','more','',t('Mais','More'))}</div>`;
  overlay.querySelector('button').focus()
 }
 function render(act='',scroll=0){
@@ -377,6 +381,7 @@ function activate(act){
  link=s.label;post('link',{store:s.store});msg(t('Solicitando acesso…','Requesting access…'));break}
  case 'regions':serverPicker();break
  case 'set':{
+ if(arg==='bindings'){post('bindings');break}
  if(arg==='region'){serverPicker();break}
  if(arg==='decoder'&&cfg.engine==='web'){msg(t('Selecione o motor Native para alterar.','Select Native to change this.'));break}
  const s=settings()[arg];choose(s[0],settingLabels(s),s[1].indexOf(cfg[arg]),n=>{cfg[arg]=s[1][n];post('save',{settings:cfg});render('set:'+arg)});break}
@@ -391,6 +396,7 @@ function activate(act){
  case 'more':sub=true;overlayHtml();break
  case 'toggle':previous=null;cfg.stats=stats=webStats=!stats;el('metrics').innerHTML='';post('stats',{value:stats});overlayHtml();break
  case 'mouse':setMode(false,true);break
+ case 'escape':post('escape');setMode(false,false);break
  case 'keyboard':setMode(false,false);post('keyboard');break
  }
 }
@@ -487,7 +493,7 @@ function receive(k,d){
  case 'link':if(page==='store'&&link)choose(link,[t('Voltar','Back')],-1,()=>{},`<div class="qr"><img alt="QR" src="${d}"></div>`);break
  case 'queue':queueUpdate(d);break
  case 'connecting':clearInterval(queueTimer);document.querySelector('.queue')?.classList.remove('with-ad');if(el('eta')){el('eta').textContent='—';el('method').textContent='';el('fresh').textContent='';el('place').textContent='—'}if(el('status'))el('status').textContent=t('Conectando ao servidor…','Connecting to the server…');break
- case 'playing':streamWeb=!!d.web;streamStart=performance.now();sessionRegion=d.region||'';clearInterval(queueTimer);playing=true;page='playing';stats=d.stats;menu=mouse=sub=false;document.body.classList.add('play');render();break
+ case 'playing':requested=d.requested||'';granted=d.granted||'';streamWeb=!!d.web;streamStart=performance.now();sessionRegion=d.region||'';clearInterval(queueTimer);playing=true;page='playing';stats=d.stats;menu=mouse=sub=false;document.body.classList.add('play');render();break
  case 'overlay':modal=null;menu=d.menu;mouse=d.mouse;sub=false;overlayHtml();break
  case 'stats':if(stats&&playing)drawStats(d);break
  case 'stopped':

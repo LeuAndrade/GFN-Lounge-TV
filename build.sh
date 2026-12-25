@@ -11,8 +11,15 @@ if [ "${1:-}" != "assets" ];then
  java -Xmx1800m -cp "$SDK/compiler/r8.jar" com.android.tools.r8.D8 --min-api 26 --lib "$JAR" --output out out/prisma.jar "$SDK"/deps/*.jar "$SDK/classes.jar"
 fi
 "$TOOLS/aapt2" compile --dir res -o out/assets.zip
-"$TOOLS/aapt2" link -o out/app.apk --manifest AndroidManifest.xml -I "$JAR" -A assets out/assets.zip
+manifest=AndroidManifest.xml
+if [ "${PREVIEW:-0}" = 1 ]; then
+  manifest=out/preview.xml
+  sed -e 's/cloud\.regional"/cloud.regional.preview"/' -e 's/android:label="GFN Lounge TV"/android:label="GFN Lounge TV Preview"/g' AndroidManifest.xml > "$manifest"
+fi
+"$TOOLS/aapt2" link -o out/app.apk --manifest "$manifest" -I "$JAR" -A assets out/assets.zip
 cd out
+APK=../../GFN_Lounge_TV_0.5.0.apk
+if [ "${PREVIEW:-0}" = 1 ]; then APK=../../GFN_Lounge_TV_Preview_0.5.0.apk; fi
 mkdir -p lib
 cp -r "$SDK"/jni/* lib/
 unzip -oq "$SDK/deps/kotlinx-coroutines-android.jar" "META-INF/services/*"
@@ -26,7 +33,7 @@ if [ ! -e "$KS" ];then
   keytool -genkeypair -alias prisma -keystore "$KS" -storetype PKCS12 -storepass:env PRISMA_PASS -keyalg RSA -keysize 3072 -validity 9500 -dname "CN=Prisma TV Development"
 fi
 export PRISMA_PASS="${PRISMA_PASS:-$(cat "$KS.pass")}"
-"$TOOLS/apksigner" sign --ks "$KS" --ks-pass env:PRISMA_PASS --out ../../GFN_Lounge_TV_0.4.0.apk aligned.apk
-"$TOOLS/apksigner" verify --verbose ../../GFN_Lounge_TV_0.4.0.apk
-"$TOOLS/aapt" dump badging ../../GFN_Lounge_TV_0.4.0.apk | grep -E 'package:|sdkVersion|targetSdk|native-code|launchable-activity|leanback'
+"$TOOLS/apksigner" sign --ks "$KS" --ks-pass env:PRISMA_PASS --out "$APK" aligned.apk
+"$TOOLS/apksigner" verify --verbose "$APK"
+"$TOOLS/aapt" dump badging "$APK" | grep -E 'package:|sdkVersion|targetSdk|native-code|launchable-activity|leanback'
 

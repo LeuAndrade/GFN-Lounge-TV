@@ -32,7 +32,7 @@ object Nvidia {
     private const val AUTH_CLIENT_ID = "q61ddeJrVt7O90Nl-P-N7I36yctih4Ml6FyXLrb6j-U"
     /** The client id GeForce NOW's browser sign-in uses; some accounts only renew under it. */
     private const val BROWSER_CLIENT_ID = "ZU7sPN-miLujMD95LfOQ453IB0AtjM8sMyvgJ9wCXEQ"
-    private const val SCOPES = "openid consent email tk_client age"
+    private const val SCOPES = "openid consent email tk_client"
     internal const val LCARS_CLIENT_ID = "ec7e38d4-03af-4b58-b131-cfb0495903ab"
     private const val CLIENT_VERSION = "2.0.87.131"
     private const val BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64; Steam Deck) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
@@ -272,12 +272,6 @@ object Nvidia {
 
     /** When a signed token says it expires, or null when it doesn't say. */
     fun jwtExpiryMs(token: String): Long? = jwtPayload(token)?.optLong("exp", 0)?.takeIf { it > 0 }?.times(1000)
-
-    internal fun ageClaim(j:JSONObject):Int? = listOf("age","userAge","user_age")
-        .firstNotNullOfOrNull { key->j.str(key).toIntOrNull()?.takeIf{it in 1..125} }
-
-    fun ageForLaunch(t:Tokens):Int? = listOfNotNull(t.id,t.access)
-        .firstNotNullOfOrNull { token->jwtPayload(token)?.let(::ageClaim) }
 
     data class Profile(val userId: String, val name: String, val email: String?, val avatar: String?, val tier: String? = null)
 

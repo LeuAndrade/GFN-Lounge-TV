@@ -19,6 +19,19 @@ fun main(args:Array<String>) {
     check(parsed.description=="Teste & TV" && parsed.banner==g.banner)
     val enc=InputEncoder()
     check(enc.gamepad(0,1,0,0,0,0,0,0,0,false).size==38)
+    val slots=PadSlots()
+    for(i in 0..3){
+        check(slots.claim(100+i)==i)
+        slots.connect(i)
+        check(slots.bitmap==0x101*((1 shl (i+1))-1))
+        val report=java.nio.ByteBuffer.wrap(enc.gamepad(i,slots.bitmap,4096,0,0,0,0,0,0,false)).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        check(report.getShort(6).toInt()==i && report.getShort(8).toInt()==slots.bitmap)
+    }
+    check(slots.claim(200)==-1 && slots.claim(102)==2)
+    check(slots.disconnected{it!=100}==listOf(100 to 0))
+    slots.release(100)
+    check(slots.bitmap==0x0e0e && slots.claim(200)==0 && slots.claim(103)==3)
+    println("4 gamepads OK: encoding, fifth pad ignored, disconnect and slot reuse")
     enc.version=3
     check(enc.gamepad(0,1,0,0,0,0,0,0,0,true).size==54)
     check(enc.key(true,65,4,0).isNotEmpty() && enc.mouseMove(42,3).isNotEmpty())
