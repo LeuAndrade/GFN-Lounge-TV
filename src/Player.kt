@@ -241,7 +241,7 @@ class Player(val a:Main):StreamEngine.Listener{
                         start()
                     }
                     override fun onSurfaceTextureDestroyed(st:SurfaceTexture):Boolean{
-                        if(!closed)VideoOutput.surface=null
+                        if(!closed && VideoOutput.surface===surface)VideoOutput.surface=null
                         surface?.release();surface=null
                         return true
                     }
@@ -363,6 +363,7 @@ class Player(val a:Main):StreamEngine.Listener{
             "loss" to s.packetLossPct,"w" to s.width,"h" to s.height,"codec" to s.codec,
             "decode" to s.decodeMs,"jitter" to s.jitterMs,"buffer" to s.jitterBufferMs,
             "dropped" to s.framesDropped,"decoded" to s.framesDecoded,"lost" to s.packetsLost,
+            "mouseCaptured" to a.gameMouse.hasPointerCapture(),
             "freezes" to s.freezes,"decoder" to s.decoder,"protocol" to s.transport,
             "bandwidth" to s.availableMbps,"audioLoss" to s.audioLossPct,
             "nacks" to s.nacks,"pli" to s.keyframeRequests))
@@ -378,26 +379,8 @@ class Player(val a:Main):StreamEngine.Listener{
     }
     private val pressed=mutableMapOf<Pair<Int,Int>,Keymap.Key>()
     private var physicalButtons=0
-    private var captureAsked=false
     fun capture(focused:Boolean=a.hasWindowFocus()){
-        val view=a.ui
-        // Pointer capture controls relative input only. Some TVs ignore the
-        // request, or lose capture when a mouse reconnects during a stream.
-        val inGame=focused && active && !closed && !menu
-        if(a.root.gameCursorOnly!=inGame){
-            a.root.gameCursorOnly=inGame
-            a.emit("gameCursorOnly",inGame)
-        }
-        val enable=inGame && cfg.optBoolean("capture",true)
-        if(enable){
-            if(!captureAsked && !view.hasPointerCapture()){
-                view.requestFocus()
-                captureAsked=runCatching{view.requestPointerCapture()}.isSuccess
-            }
-        }else{
-            if(captureAsked || view.hasPointerCapture())runCatching{view.releasePointerCapture()}
-            captureAsked=false
-        }
+        a.gameMouse.update(focused && active && !closed && !menu,cfg.optBoolean("capture",true))
         lastX=Float.NaN
     }
     fun reset(){
@@ -521,6 +504,7 @@ class Player(val a:Main):StreamEngine.Listener{
         }
         val relative=e.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)
         if(relative || e.isFromSource(InputDevice.SOURCE_MOUSE)){
+            if(!relative)a.gameMouse.tryCapture()
             if(e.actionMasked==ACTION_SCROLL){
                 val delta=(axis(AXIS_VSCROLL)*120).toInt()
                 if(web)packet(enc.wheel(delta))else engine?.sendWheel(delta)
