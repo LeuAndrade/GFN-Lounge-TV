@@ -117,11 +117,17 @@ class Main: Activity(){
     var player:Player?=null
     private var lookup:Job?=null
     private var owner=""
+    private var listedSeq=-1
+    private var listed=emptyList<ActiveSession>()
+    private var savedAge:Int?=null
     private var recent=JSONArray()
     private var lastZone=""
     private var pendingGame:JSONObject?=null
     private fun loadRecent(profile:Nvidia.Profile?){
         owner=profile?.userId?.takeIf{it.isNotBlank()}?.let{provider?.idpId+"|"+it}.orEmpty()
+        listedSeq=-1
+        listed=emptyList()
+        savedAge=if(auth!=null)vault.age(owner) else null
         recent=JSONArray()
         lastZone=""
         if(owner.isNotBlank() && owner==vault.prefs.getString("historyOwner",null)){
@@ -154,8 +160,35 @@ class Main: Activity(){
                 Cloudmatch{token()}.discover(sessionBases(getDirectory()),candidates)
             }catch(c:CancellationException){throw c}catch(_:Exception){null}
             ensureActive()
-            if(player==null && auth!=null)emit("sessions",obj("seq" to seq,"ok" to (result!=null),
-                "ids" to arr(result.orEmpty().map{it.appId}.distinct())))
+            if(player==null && auth!=null){
+                listedSeq=seq
+                listed=result.orEmpty()
+                emit("sessions",obj("seq" to seq,"ok" to (result!=null),
+                    "ids" to arr(listed.map{it.appId}.distinct())))
+            }
+        }
+    }
+    private fun closeListed(o:JSONObject){
+        val seq=o.optInt("seq",-1)
+        val id=o.optString("id")
+        fun reply(ok:Boolean)=emit("closedListed",obj("seq" to seq,"id" to id,"ok" to ok))
+        // Only close the exact seat shown before confirmation, never a replacement.
+        val seat=listed.singleOrNull{it.appId==id}
+
+        if(seat==null || seq!=listedSeq || auth==null || ending?.isActive==true){
+            reply(false);return
+        }
+        listed=emptyList()
+        ending=scope.launch {
+            val ok=try{
+                val access=token()
+                val service=Cloudmatch{access}
+                val current=service.discover(sessionBases(getDirectory()),setOf(id))
+                val match=current.singleOrNull{it.sessionId==seat.sessionId && it.appId==seat.appId}
+                ensureActive()
+                match!=null && seq==listedSeq && service.stop(match)
+            }catch(c:CancellationException){throw c}catch(_:Exception){false}
+            reply(ok)
         }
     }
     val mutex=Mutex()
@@ -211,7 +244,7 @@ class Main: Activity(){
     override fun onResume(){super.onResume();player?.queueVideo?.visibility(true);if(enabled && player==null && System.currentTimeMillis()-lastLoad>180000)refresh()}
     override fun onLowMemory(){super.onLowMemory();media.clear()}
     override fun onDestroy(){
-        retryDialog?.dismiss()
+        ageDialog?.dismiss()
         player?.close()
         scope.cancel()
         ui.removeJavascriptInterface("TV")
@@ -296,7 +329,7 @@ class Main: Activity(){
                         signIn()
                     }}
                     "guest"->{login?.cancel();auth=null;startCatalog()}
-                    "logout"->{retryAge=null;login?.cancel();stopCatalog();vault.clear();loadRecent(null);pendingGame=null;auth=null;enabled=false;publicGames=emptyList();homeGames=emptyList();vpc="";media.clear();emit("reset");login=job{loadProviders();signIn()}}
+                    "logout"->{ageDialog?.dismiss();login?.cancel();stopCatalog();vault.clear();auth=null;loadRecent(null);pendingGame=null;enabled=false;publicGames=emptyList();homeGames=emptyList();vpc="";media.clear();emit("reset");login=job{loadProviders();signIn()}}
                     "refresh"->refresh()
                     "list"->list(o)
                     "search"->dialog(false,o.optString("q"))
@@ -320,56 +353,69 @@ class Main: Activity(){
                     "bindings"->bindings.show()
                     "test"->{testJob?.cancel();testJob=job{network()}}
                     "checkGame"->checkGame(o)
-                    "ageRetry"->if(auth!=null)retryWithAge()
+                    "closeListed"->closeListed(o)
+                    "editAge"->if(auth!=null)askAge()
                     "play"->if(auth!=null)startGame(o)
                     "exit"->finish()
                 }
             }
         }
     }
-    private var retryDialog:AlertDialog?=null
-    private var retryAge:Int?=null
-    private fun retryWithAge(){
-        if(retryDialog!=null || isFinishing || isDestroyed)return
+    private var ageDialog:AlertDialog?=null
+    private fun askAge(launch:JSONObject?=null){
+        if(ageDialog!=null || isFinishing || isDestroyed || auth==null)return
+        val profile=owner
         val input=EditText(this).apply {
             inputType=android.text.InputType.TYPE_CLASS_NUMBER
             filters=arrayOf(android.text.InputFilter.LengthFilter(3))
             isSaveEnabled=false
             importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO
             hint=tr("Idade em anos","Age in years")
+            savedAge?.let{setText(it.toString());selectAll()}
         }
-        val box=AlertDialog.Builder(this)
-            .setTitle(tr("Tentar com minha idade","Retry with my age"))
-            .setMessage(tr("Informe sua idade real. Se a conta não fornecer esse dado, ele será enviado ao provedor para esta tentativa. O app não salva o valor.",
-                "Enter your actual age. If missing from your account, it will be sent to the provider for this launch only. The app does not save it."))
-            .setView(input).setPositiveButton(tr("Tentar novamente","Retry"),null)
+        val builder=AlertDialog.Builder(this)
+            .setTitle(tr("Minha idade","My age"))
+            .setMessage(tr("Informe sua idade em anos. Ela ficará salva nesta TV para esta conta e será usada ao iniciar jogos se o provedor não informar sua idade. Você pode alterá-la em Configurações.",
+                "Enter your age in years. This TV saves it for your account and uses it to start games when your provider does not supply an age. You can change it in Settings."))
+            .setView(input)
+            .setPositiveButton(if(launch==null)tr("Salvar","Save") else tr("Salvar e jogar","Save and play"),null)
             .setNegativeButton(tr("Cancelar","Cancel"),null)
-            .setOnDismissListener{input.text.clear();retryDialog=null}.create()
-        retryDialog=box
+            .setOnDismissListener{input.text.clear();ageDialog=null;emit("ageDismissed")}
+        if(savedAge!=null && launch==null)builder.setNeutralButton(tr("Remover","Remove"),null)
+        val box=builder.create()
+        ageDialog=box
         box.show()
+        fun save(years:Int?){
+            if(auth==null || profile!=owner){box.dismiss();return}
+            try{vault.saveAge(profile,years)}catch(_:Exception){
+                input.error=tr("Não foi possível salvar. Tente novamente.","Could not save. Please try again.")
+                return
+            }
+            savedAge=years
+            box.dismiss()
+            emit("ageSaved",obj("saved" to (years!=null)))
+            if(launch!=null && years!=null)startGame(launch)
+        }
         box.getButton(-1).setOnClickListener{
             val years=input.text.toString().toIntOrNull()
             if(years==null || years !in 1..125)input.error=tr("Confira sua idade.","Check your age.")
-            else {
-                box.dismiss()
-                retryAge=years
-                emit("ageReady")
-                ui.postDelayed({retryAge=null},5000)
-            }
+            else save(years)
         }
+        box.getButton(-3)?.setOnClickListener{save(null)}
         input.requestFocus()
     }
     private fun startGame(o:JSONObject) {
         if(isFinishing || isDestroyed || player!=null || auth==null)return
+        val resume=o.optBoolean("resume")
+        if(!resume && savedAge==null){askAge(o);return}
         stopCatalog()
         publicGames=emptyList()
         homeGames=emptyList()
         pendingGame=o.optJSONObject("game")
         val p=Player(this)
         player=p
-        val age=retryAge.takeIf{o.optBoolean("ageRetry")}
-        retryAge=null
-        p.begin(o.getString("id"),o.getString("title"),o.optBoolean("owned"),o.optBoolean("resume"),age)
+        emit("launching")
+        p.begin(o.getString("id"),o.getString("title"),o.optBoolean("owned"),resume,if(resume)null else savedAge)
     }
     private suspend fun loadProviders(){
         providers=Nvidia.providers()
@@ -392,6 +438,7 @@ class Main: Activity(){
                 is Nvidia.Poll.Done->{
                     val t=runCatching{Nvidia.withClientToken(r.tokens)}.getOrDefault(r.tokens)
                     currentCoroutineContext().ensureActive()
+                    vault.saveAge("",null)
                     auth=t
                     runCatching{vault.save(t,p.idpId)}
                     startCatalog()
@@ -416,7 +463,7 @@ class Main: Activity(){
         enabled=true
         val profile=auth?.let{Nvidia.profileFromJwt(it.service())}
         loadRecent(profile)
-        emit("account",obj("selected" to selection,"guest" to (auth==null),"name" to profile?.name,"plan" to profile?.tier,"provider" to provider?.name))
+        emit("account",obj("ageSaved" to (savedAge!=null),"selected" to selection,"guest" to (auth==null),"name" to profile?.name,"plan" to profile?.tier,"provider" to provider?.name))
         refresh()
     }
     fun stopCatalog(){lookup?.cancel();serverTask?.cancel();catalog?.cancel();browse?.cancel();storeJob?.cancel();testJob?.cancel()}
