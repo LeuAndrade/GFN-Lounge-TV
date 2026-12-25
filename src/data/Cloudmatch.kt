@@ -142,6 +142,7 @@ data class LaunchRequest(
     val dlss: DlssOverrides = DlssOverrides(),
     val compact:Boolean=false,
     val samsung4k:Boolean=false,
+    val userAge:Int?=null,
 )
 
 /**
@@ -597,6 +598,7 @@ class Cloudmatch(private val http:okhttp3.OkHttpClient=Nvidia.http, private val 
             .put("availableSupportedControllers", JSONArray().put(2))
             .put("networkTestSessionId", netId ?: JSONObject.NULL)
             .put("preferredController",2)
+            .apply { r.userAge?.takeIf{it in 1..125}?.let{put("userAge",it)} }
             .put("parentSessionId", JSONObject.NULL)
             .put("clientIdentification", "GFN-PC")
             .put("deviceHashId", deviceId)
@@ -621,7 +623,7 @@ class Cloudmatch(private val http:okhttp3.OkHttpClient=Nvidia.http, private val 
     }
 
     private fun claimBody(r:LaunchRequest,s:JSONObject):JSONObject {
-        val data=createBody(r.copy(title=null),null).getJSONObject("sessionRequestData")
+        val data=createBody(r.copy(title=null,userAge=null),null).getJSONObject("sessionRequestData")
         // Keep the allocation's original settings instead of renegotiating a new stream.
         for(k in listOf("clientRequestMonitorSettings","requestedStreamingFeatures",
                 "useOps","clientDisplayHdrCapabilities","accountLinked","partnerCustomData"))data.remove(k)

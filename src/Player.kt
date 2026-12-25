@@ -70,6 +70,7 @@ class Player(val a:Main):StreamEngine.Listener{
         gameId=id
         a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         mainJob=a.scope.launch{
+            var missingAge=false
             try{
                 val h=cfg.optInt("height",1080)
                 val w=h*16/9
@@ -102,7 +103,11 @@ class Player(val a:Main):StreamEngine.Listener{
                         close(a.tr("Partida encontrada. Selecione Retomar sessão.","Game found. Select Resume session."))
                         return@launch
                     }
-                    val plan=SessionStart.attempts(directory,a.selection,r)
+                    // Resolve after renewal and use the same account data for every fallback.
+                    a.token()
+                    val age=a.auth?.let{Nvidia.ageForLaunch(it)}
+                    missingAge=age==null
+                    val plan=SessionStart.attempts(directory,a.selection,r.copy(userAge=age))
                     SessionStart.allocate(plan,progress={i,attempt->
                     val x=attempt.request
                     currentRegion=attempt.server.name.ifBlank{a.provider!!.name}
@@ -208,7 +213,7 @@ class Player(val a:Main):StreamEngine.Listener{
                 }else if(e.statusCode==4){
                     failure=obj("region" to currentRegion,"status" to 4,"http" to e.http,"ref" to e.reference,
                         "tries" to tries,"mode" to allocatedMode,"inQueue" to (cloud!=null),"issued" to e.sessionIssued,
-                        "check" to e.verification,"sessionError" to e.sessionError,"state" to e.sessionStatus)
+                        "missingAge" to missingAge,"check" to e.verification,"sessionError" to e.sessionError,"state" to e.sessionStatus)
                     close()
                 }else close(e.message.orEmpty())
             }catch(t:Throwable){

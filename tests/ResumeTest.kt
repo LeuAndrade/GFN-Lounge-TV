@@ -66,7 +66,7 @@ fun main()=runBlocking {
         val cm=Cloudmatch(client){"local"}
         val matches=cm.discover(listOf(base),setOf("4321"))
         if(mode=="ended"){check(matches.isEmpty());continue}
-        val result=runCatching{cm.claim(matches.single(),LaunchRequest("4321",1920,1080,60,8,false))}
+        val result=runCatching{cm.claim(matches.single(),LaunchRequest("4321",1920,1080,60,8,false,userAge=27))}
         when(mode){
             "expired","wrong","changed"->check(result.isFailure&&claims==0)
             "queue"->check(result.getOrThrow().status==1&&claims==0)

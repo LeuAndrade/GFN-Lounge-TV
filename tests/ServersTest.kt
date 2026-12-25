@@ -71,9 +71,19 @@ fun main(args:Array<String>)=runBlocking {
         if(profile)check(seat.height==2160 && seat.fps==60) else check(seat.height==null && seat.fps==null)
     }
     println("4K profiles OK, request excluded from grant, no userAge")
-    val game=r.copy(width=1920,height=1080,fps=60)
+    fun login(payload:String):Nvidia.Tokens {
+        val token="test."+java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(payload.toByteArray())+".test"
+        return Nvidia.Tokens(token,null,null,Long.MAX_VALUE)
+    }
+    for(age in listOf(15,18,27)){
+        check(Nvidia.ageForLaunch(login("""{"age":$age}"""))==age)
+    }
+    for(payload in listOf("{}","""{"age":"18+"}""","""{"age":0}""","""{"age":126}""","""{"age":25,"exp":1}"""))
+        check(Nvidia.ageForLaunch(login(payload))==null)
+    val account=Nvidia.ageForLaunch(login("""{"user_age":"27"}"""))
+    val game=r.copy(width=1920,height=1080,fps=60,userAge=account)
     val plan=SessionStart.attempts(n,florida.name,game)
-    val failed="""{"requestStatus":{"statusCode":4,"statusDescription":"INTERNAL_ERROR_STATUS 8A8C0000","unifiedErrorCode":0},"session":{"sessionId":"ref-error","errorCode":1,"status":7}}"""
+    val failed="""{"requestStatus":{"statusCode":4,"statusDescription":"INTERNAL_ERROR_STATUS 8A8C0000","unifiedErrorCode":0},"session":{"sessionId":"ref-error","errorCode":1,"status":0}}"""
     val queued="""{"requestStatus":{"statusCode":1},"session":{"sessionId":"ref-error","status":1,"sessionRequestData":{"appId":12345},"seatSetupInfo":{"queuePosition":42}}}"""
     val success="""{"requestStatus":{"statusCode":1},"session":{"sessionId":"fresh","status":1,"queuePosition":31}}"""
     val empty="""{"requestStatus":{"statusCode":1},"sessions":[]}"""
@@ -94,7 +104,7 @@ fun main(args:Array<String>)=runBlocking {
                 "POST /v2/session"->{
                     starts++
                     val data=JSONObject(buf.readUtf8()).getJSONObject("sessionRequestData")
-                    check(!data.has("userAge") && data.get("appId")==12345)
+                    check(data.getInt("userAge")==27 && data.get("appId")==12345)
                     check(data.getString("networkTestSessionId")=="probe-$starts")
                     if(starts>1 && scenario!="permanent")200 to success
                     else 500 to if(scenario=="invalid")failed.replace("ref-error","../other") else failed
