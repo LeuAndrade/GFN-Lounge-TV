@@ -34,7 +34,6 @@ function authHtml(){
  return `<div class="auth">${symbol}${brand}<div class="copy"><div class="label">GeForce NOW</div>
  <h1>${t('Entre para<br><em>começar a jogar.</em>','Sign in to<br><em>start playing.</em>')}</h1>
  <p>${t('Escolha seu provedor e escaneie o QR Code com o celular.','Select your provider and scan the QR code with your phone.')}</p>
- <div class="adultNotice"><b>18+</b><span>${t('Ao entrar com sua conta, você declara ter 18 anos ou mais. O acesso aos jogos depende das regras do provedor e das permissões da conta.','By signing in, you declare that you are at least 18 years old. Game access depends on provider rules and account permissions.')}</span></div>
  <div class="flex">${btn('provider',providers[idx]||t('Provedor','Provider'),'settings')+btn('retry',t('Novo código','New code'),'refresh')}</div>
  ${btn('guest',t('Explorar sem entrar','Explore as a guest'),'games','gold')}</div>
  <div class="box">${c?`<div class="qr"><img alt="QR" src="${c.img}"></div><p>${esc(c.url)}</p><b class="code">${esc(c.code)}</b>`:`<div class="qr">${loginState?icon('refresh'):'<div class="spinner"></div>'}</div><p>${esc(loginState||t('Solicitando código…','Requesting code…'))}</p>`}</div>
@@ -99,12 +98,13 @@ function requestList(more=false){
  waiting=true;errorText='';
  post('list',{q:query,genre,desc,cursor,seq:++seq})
 }
+let closing=false,launchPending=false;
 let sessionSeq=0, openStores=[], checking=false, storePicked=false, playQueued=false, lastCheckFailed=false;
 let requested='',granted='',sessionRegion='',streamWeb=false,streamStart=0;
 function resumable(){return openStores.includes(String(selected?.variants[variant]?.id||selected?.id))}
 function checkSessions(fresh=false){
- if(fresh){openStores=[];checking=playQueued=lastCheckFailed=false;storePicked=false}
- if(account.guest || page!=='detail'||!selected || checking)return
+ if(fresh){closing=launchPending=false;openStores=[];checking=playQueued=lastCheckFailed=false;storePicked=false}
+ if(account.guest || page!=='detail'||!selected || checking || closing || launchPending)return
  checking=true
  post('checkGame',{seq:++sessionSeq,ids:selected.variants.length?selected.variants.map(v=>String(v.id)):[String(selected.id)]})
 }
@@ -127,6 +127,7 @@ function sessionReply(d){
 setInterval(()=>{if(page==='detail'&&!modal&&!document.hidden)checkSessions()},30000)
 function playLabel(){
  if(account.guest)return t('Entrar para jogar','Sign in to play')
+ if(closing)return t('Fechando sessão…','Ending session…')
  if(resumable())return t('Retomar sessão','Resume session')
  return checking?t('Verificando sessão…','Checking session…'):t('Jogar agora','Play now')
 }
@@ -140,6 +141,7 @@ function detail(){
  <p>${esc(g.desc||(account.guest?t('Entre para consultar a disponibilidade na sua região e jogar.','Sign in to check regional availability and play.'):''))}</p>
  <div class="flex">${v?btn('variant',v.label+(g.variants.length>1?'   ▾':''),'store'):''}${account.guest?'':resumable()?'<span class="sessionLive">'+t('Sessão aberta','Active session')+'</span>':serverButton()}</div>
  <div class="flex">${btn('play',playLabel(),'play','gold')}
+ ${resumable()&&!closing?btn('closeListed',t('Fechar sessão','End session'),'logout','endSeat'):''}
  ${!account.guest&&v?btn('own',v.owned?t('Na biblioteca','In library'):t('Adicionar à biblioteca','Add to library'),v.owned?'tick':'plus'):''}</div>
  ${lastCheckFailed?'<small class="lookup-error">'+t('Sem resposta ao consultar sessões. A TV verificará de novo ao jogar.','Session check unavailable. The TV will check again before launch.')+'</small>':''}</div></div>`
 }
@@ -205,11 +207,12 @@ function settings(){
  samsung4k:[t('Perfil 4K','4K profile'),[false,true],[t('Padrão','Default'),'Samsung Tizen'],t('Experimental. Em 4K o app se identifica como uma TV Samsung de 2023. O provedor pode recusar a sessão. O plano precisa permitir 4K.','Experimental. For 4K the app identifies as a 2023 Samsung TV. The provider may reject the session. Your plan must support 4K.')],
  capture:[t('Capturar mouse','Capture mouse'),[false,true],[no(),yes()],t('Oculta o cursor da TV e envia movimentos relativos durante a partida. Voltar libera o mouse.','Hide the TV cursor and send relative movement in game. Back releases the mouse.')],
  bindings:[t('Mapear teclas','Key mapping'),[0],[t('Editar','Edit')],t('Escolha uma tecla ou botão e a tecla enviada ao jogo, como Esc. Voltar continua abrindo o menu.','Assign a key or button to a remote keyboard key such as Esc. Back still opens the menu.')],
+ ...(!account.guest?{age:[t('Minha idade','My age'),[],[],t('Informe, altere ou remova a idade salva nesta TV para sua conta. O app usa esse valor ao iniciar jogos quando o provedor não informa sua idade.','Set, change or remove the age saved on this TV for your account. It is used to start games when your provider does not supply an age.')]}:{}),
  lang:[t('Idioma','Language'),['pt_BR','en_US'],['Português (Brasil)','English (US)'],t('Altera a interface e o idioma solicitado ao serviço.','Change the interface and the language requested from the service.')]
  }}
 function settingLabels(s){return s[2]||s[1].map(v=>v+' Mbps')}
 function settingsHtml(){
- const options=Object.entries(settings()).map(([k,s])=>item('set:'+k,s[0],k==='decoder'&&cfg.engine==='web'?'WebView':k==='region'?serverName():settingLabels(s)[s[1].indexOf(cfg[k])])).join('');
+ const options=Object.entries(settings()).map(([k,s])=>item('set:'+k,s[0],k==='age'?(account.ageSaved?t('Editar','Edit'):t('Informar','Set')):k==='decoder'&&cfg.engine==='web'?'WebView':k==='region'?serverName():settingLabels(s)[s[1].indexOf(cfg[k])])).join('');
  return shell(`<div class="heading"><h2>${t('Configurações','Settings')}</h2></div><div class="settings"><div>${options}</div><div class="note">${icon('settings')}<h2 id="helpTitle"></h2><p id="help"></p></div></div>`)
 }
 function networkHtml(){
@@ -317,6 +320,7 @@ function showDetail(g){
  libraryBusy=false;page='detail';checkSessions(true);render()
 }
 function back(){
+ if(launchPending)return
  if(modal){dismiss();if(playing)setMode(false,false);return}
  if(playing){if(sub){sub=false;overlayHtml()}else setMode(!mouse&&!menu,false);return}
  if(page==='queue'){post('stop');return}
@@ -329,6 +333,7 @@ function setMode(m,x){
  if(mouse)msg(t('Mouse ativo  •  Direcional para mover, OK para clicar e Voltar para sair','Mouse on  •  D-pad to move, OK to click, Back to exit'))
 }
 function activate(act){
+ if(launchPending || (closing && page==='detail' && act!=='back'))return
  const [k,arg,val]=act.split(':'),i=Number(arg);
  if(modal && k!=='opt' && !pickingServer)return
  if(pickingServer){
@@ -371,17 +376,27 @@ function activate(act){
  const v=selected.variants[variant],send=()=>{libraryBusy=true;post('own',{id:v.id,add:!v.owned})}
  if(v.owned)choose(t('Remover da biblioteca?','Remove from library?'),[t('Cancelar','Cancel'),t('Remover','Remove')],-1,n=>{if(n)send()});else send()
  break}
+ case 'closeListed':{
+ if(!resumable()||account.guest||page!=='detail')break
+ if(checking){msg(t('Verificando sessão…','Checking session…'));break}
+ const seq=sessionSeq,id=String(selected.variants[variant]?.id||selected.id)
+ choose(t('Fechar sessão?','End session?'),[t('Cancelar','Cancel'),t('Fechar sessão','End session')],-1,n=>{
+    if(n!==1||seq!==sessionSeq||!resumable())return
+    closing=true;render('play');post('closeListed',{seq,id})
+ },'<p>'+esc(selected.title)+' · '+esc(selected.variants[variant]?.label||'GeForce NOW')+'</p><p>'+t('O jogo será encerrado. Você pode perder o progresso não salvo.','The game will close. You may lose unsaved progress.')+'</p>')
+ break}
  case 'play':{
  if(account.guest){loginAgain();break}
- if(checking&&!resumable() && arg!=='ageRetry'){playQueued=true;return}
+ if(checking&&!resumable()){playQueued=true;return}
  const v=selected.variants[variant],resume=resumable()
- page='queue';queueStart=lastQueueReply=0;clearInterval(queueTimer);queueTimer=setInterval(clock,1000);render()
- post('play',{ageRetry:arg==='ageRetry' && !resume,id:v?.id||selected.id,title:selected.title,owned:!!v?.owned,resume,game:selected});break}
+ launchPending=true
+ post('play',{id:v?.id||selected.id,title:selected.title,owned:!!v?.owned,resume,game:selected});break}
  case 'link':{
  const s=stores[i];if(s.linked){msg(t('Esta loja já está conectada.','Already connected.'));return}
  link=s.label;post('link',{store:s.store});msg(t('Solicitando acesso…','Requesting access…'));break}
  case 'regions':serverPicker();break
  case 'set':{
+ if(arg==='age'){if(!account.guest)post('editAge');break}
  if(arg==='bindings'){post('bindings');break}
  if(arg==='region'){serverPicker();break}
  if(arg==='decoder'&&cfg.engine==='web'){msg(t('Selecione o motor Native para alterar.','Select Native to change this.'));break}
@@ -460,7 +475,7 @@ function receive(k,d){
  case 'providers':providers=d.names;idx=d.index;if(page==='login')render(focus);break
  case 'qr':if(page==='login'){challenge=d;render(focus)}break
  case 'expired':challenge=null;loginState=t('Código expirado ou recusado. Solicite outro.','Expired or denied. Request another code.');render('retry');break
- case 'reset':account={};challenge=catalog=selected=null;items=[];stores=[];query=genre='';loginState='';page='login';render();break
+ case 'reset':launchPending=closing=false;account={};challenge=catalog=selected=null;items=[];stores=[];query=genre='';loginState='';page='login';render();break
  case 'sessions':sessionReply(d);break
  case 'resuming':if(el('status'))el('status').textContent=t('Retomando sessão…','Resuming session…');break
  case 'servers':newRegions(d);break
@@ -474,7 +489,20 @@ function receive(k,d){
  case 'waitingVideo':if(el('status'))el('status').textContent=t('Aguardando o endereço do vídeo…','Waiting for the video address…');break
  case 'checkingSession':if(el('status'))el('status').textContent=t('Verificando se a partida entrou na fila…','Checking whether your session is queued…');break
  case 'pollRetry':if(el('status'))el('status').textContent=t('Reconectando à fila…','Reconnecting to the queue…');break
- case 'ageReady':if(page==='detail'&&!modal&&!resumable())activate('play:ageRetry');break
+ case 'ageSaved':
+ account.ageSaved=d.saved
+ if(page==='settings'){render('set:age',y);msg(d.saved?t('Idade salva nesta TV.','Age saved on this TV.'):t('Idade removida.','Age removed.'))}
+ break
+ case 'ageDismissed':launchPending=false;break
+ case 'launching':
+ launchPending=false;page='queue';queueStart=lastQueueReply=0;clearInterval(queueTimer);queueTimer=setInterval(clock,1000);render();break
+ case 'closedListed':
+ if(page!=='detail'||d.seq!==sessionSeq||!closing)break
+ closing=false
+ if(d.ok)openStores=openStores.filter(id=>id!==d.id)
+ checkSessions();render('play')
+ msg(d.ok?t('Sessão fechada.','Session closed.'):t('Não foi possível confirmar o encerramento. Verificando a sessão…','Could not confirm closure. Checking the session…'))
+ break
  case 'launchFailure':launchProblem(d);break
  case 'account':directory={list:[],selected:d.selected||''};net={};account=d;challenge=null;catalog=null;homeIndex=0;go('home');break
  case 'home':{
@@ -495,7 +523,7 @@ function receive(k,d){
  case 'link':if(page==='store'&&link)choose(link,[t('Voltar','Back')],-1,()=>{},`<div class="qr"><img alt="QR" src="${d}"></div>`);break
  case 'queue':queueUpdate(d);break
  case 'connecting':clearInterval(queueTimer);document.querySelector('.queue')?.classList.remove('with-ad');if(el('eta')){el('eta').textContent='—';el('method').textContent='';el('fresh').textContent='';el('place').textContent='—'}if(el('status'))el('status').textContent=t('Conectando ao servidor…','Connecting to the server…');break
- case 'playing':requested=d.requested||'';granted=d.granted||'';streamWeb=!!d.web;streamStart=performance.now();sessionRegion=d.region||'';clearInterval(queueTimer);playing=true;page='playing';stats=d.stats;menu=mouse=sub=false;document.body.classList.add('play');render();break
+ case 'playing':launchPending=false;requested=d.requested||'';granted=d.granted||'';streamWeb=!!d.web;streamStart=performance.now();sessionRegion=d.region||'';clearInterval(queueTimer);playing=true;page='playing';stats=d.stats;menu=mouse=sub=false;document.body.classList.add('play');render();break
  case 'overlay':modal=null;menu=d.menu;mouse=d.mouse;sub=false;overlayHtml();break
  case 'stats':if(stats&&playing)drawStats(d);break
  case 'stopped':

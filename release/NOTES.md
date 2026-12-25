@@ -5,13 +5,15 @@ Download **GFN_Lounge_TV_Preview_0.5.0.apk** under **Assets**. Requires Android 
 > [!IMPORTANT]
 > This preview uses a different signing key and package name. It installs alongside [v0.4.0](https://github.com/LeuAndrade/GFN-Lounge-TV/releases/tag/v0.4.0). Keep your existing installation and open **GFN Lounge TV Preview** to sign in again. Settings are separate.
 
-### Sign-in notice and optional retry
+### Saved age and session controls
 
-Install this APK over the previous 0.5.0 Preview. The QR sign-in screen now displays an 18+ declaration in English and Brazilian Portuguese. Signing in does not override account restrictions or guarantee access to every title.
+Install this APK over the previous 0.5.0 Preview. The QR sign-in screen no longer shows an 18+ notice.
 
-If you see HTTP 500 / Status 4 / 8A8C0000 with no active session and no age from the account, choose **Retry with my age**. You can enter your actual age for the app to send to the provider for that launch only. The app does not save the value. You can also retry without entering it or choose another server. The error may have other causes.
+- **First launch** — When you start a new game for the first time, enter your age and select **Save and play**. The app saves your age in encrypted storage on this TV for your account. If your provider leaves the age field empty, the app uses your saved value for future game launches. You can resume an existing session without entering your age.
+- **Settings → My age** — Set, edit or remove the value. After removal, the next new game launch will prompt you again. If your provider does not return a stable account ID, the saved age is cleared on sign-out.
+- **End session** — Open a game with an active session and choose **End session** next to **Resume session**. Check the game and store before confirming. Ending the game can discard unsaved progress. The app checks that the selected session is still the same before closing it.
 
-[Source for this updated APK](https://github.com/LeuAndrade/GFN-Lounge-TV/tree/df91af9549015e33f4a89239b7f28c0c7fa9990d3b0a7bb6de4cfcad37d81622)
+[Source for this updated APK](https://github.com/LeuAndrade/GFN-Lounge-TV/tree/0ffd9a81d2df96852eb6c663c183589152cd2310b7fb415d1196d5d61ba884c0)
 
 ### What’s new
 
@@ -32,5 +34,5 @@ Automated tests covered controller slots, session requests, queue updates, and t
 ### APK SHA-256
 
 ```text
-0e51729c2eb619cc00a0cccf7afb7571bc10c42a233b80fb5edc8504ea9e9c2d
+e27edce2b5cba03a2e06b870dd9e1cd4ff7e36b8d415944bbfef5b472988fd8f
 ```

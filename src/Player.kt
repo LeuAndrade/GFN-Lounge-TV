@@ -65,12 +65,11 @@ class Player(val a:Main):StreamEngine.Listener{
     var allocatedMode=""
     var failure:JSONObject?=null
     fun ui(block:()->Unit){a.runOnUiThread{if(!closed && a.player===this)block()}}
-    fun begin(id:String,title:String,owned:Boolean,resume:Boolean,retryAge:Int?){
+    fun begin(id:String,title:String,owned:Boolean,resume:Boolean,savedAge:Int?){
         resuming=resume
         gameId=id
         a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         mainJob=a.scope.launch{
-            var missingAge=false
             try{
                 val h=cfg.optInt("height",1080)
                 val w=h*16/9
@@ -105,8 +104,7 @@ class Player(val a:Main):StreamEngine.Listener{
                     }
                     // Resolve after renewal and use the same account data for every fallback.
                     a.token()
-                    val age=a.auth?.let{Nvidia.ageForLaunch(it)}?:retryAge
-                    missingAge=age==null
+                    val age=a.auth?.let{Nvidia.ageForLaunch(it)}?:savedAge
                     val plan=SessionStart.attempts(directory,a.selection,r.copy(userAge=age))
                     SessionStart.allocate(plan,progress={i,attempt->
                     val x=attempt.request
@@ -213,7 +211,7 @@ class Player(val a:Main):StreamEngine.Listener{
                 }else if(e.statusCode==4){
                     failure=obj("region" to currentRegion,"status" to 4,"http" to e.http,"ref" to e.reference,
                         "tries" to tries,"mode" to allocatedMode,"inQueue" to (cloud!=null),"issued" to e.sessionIssued,
-                        "missingAge" to missingAge,"check" to e.verification,"sessionError" to e.sessionError,"state" to e.sessionStatus)
+                        "check" to e.verification,"sessionError" to e.sessionError,"state" to e.sessionStatus)
                     close()
                 }else close(e.message.orEmpty())
             }catch(t:Throwable){

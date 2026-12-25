@@ -82,7 +82,9 @@ fun main()=runBlocking {
             }.build()
             check(Cloudmatch(closing){"local"}.stop(result.getOrThrow()))
             check(deletes==1)
-            println("Explicit close OK: one DELETE to the selected seat, 204")
+            check(Cloudmatch(closing){"local"}.stop(matches.single()))
+            check(deletes==2)
+            println("Player and details close OK: one DELETE each to the selected seat, 204")
         }
         println("$mode: polls $polls, resume requests $claims")
     }
